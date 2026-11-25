@@ -1,6 +1,6 @@
 {
   "name": "@cxfreeze/ionic-calendar",
-  "version": "3.0.0",
+  "version": "3.0.1",
   "description": "Ionic calendar component",
   "keywords": [
     "Ionic",
@@ -14,7 +14,8 @@
   },
   "scripts": {
     "build": "ng build",
-    "publish": "cd dist && npm publish"
+    "release": "npm run build && cd dist && npm publish",
+    "prepublishOnly": "node -e \"if(!require('fs').existsSync('fesm2022')){console.error('Publish the built package: npm run release');process.exit(1)}\""
   },
   "dependencies": {
     "tslib": "^2.4.0"
