@@ -1,6 +1,6 @@
 {
   "name": "@cxfreeze/ionic-calendar",
-  "version": "2.4.6",
+  "version": "3.0.0",
   "description": "Ionic calendar component",
   "keywords": [
     "Ionic",
@@ -14,15 +14,15 @@
   },
   "scripts": {
     "build": "ng build",
-	"publish": "cd dist && npm publish"
+    "publish": "cd dist && npm publish"
   },
   "dependencies": {
     "tslib": "^2.4.0"
   },
   "peerDependencies": {
-    "@angular/common": "^19.2.5",
-    "@angular/core": "^19.2.5",
-    "@ionic/angular": "^7.8.6",
+    "@angular/common": ">=19.2.5",
+    "@angular/core": ">=19.2.5",
+    "@ionic/angular": "^9.0.0",
     "swiper": "^11.0.6"
   },
   "devDependencies": {
@@ -31,7 +31,9 @@
     "@angular/compiler": "^19.2.5",
     "@angular/compiler-cli": "^19.2.6",
     "ng-packagr": "^19.2.2",
-    "typescript": "^5.8.3"
+    "typescript": "^5.8.3",
+    "@ionic/angular": "^9.0.13",
+    "swiper": "^11.0.6"
   },
   "bugs": {
     "url": "https://github.com/cxFreeze/Ionic2-Calendar/issues"
