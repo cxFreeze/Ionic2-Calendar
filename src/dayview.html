@@ -1,29 +1,30 @@
 <div class="swiper dayview-swiper" #dayViewSwiper>
-  <div class="swiper-wrapper slides-container" [dir]="dir">
+  <div class="swiper-wrapper slides-container" [dir]="dir()">
     @for (sliderIndex of sliderIndexList; track sliderIndex) {
+      @let view = views()[sliderIndex];
       <div class="swiper-slide slide-container dayview-slide-container">
-        @if (!dayviewShowCategoryView) {
+        @if (!dayviewShowCategoryView()) {
           <div class="dayview-allday-table">
-            <div class="dayview-allday-label">{{allDayLabel}}</div>
+            <div class="dayview-allday-label">{{allDayLabel()}}</div>
             <div class="dayview-allday-content-wrapper scroll-content">
               <table class="table table-bordered dayview-allday-content-table">
                 <tbody>
                   <tr>
-                    @if (sliderIndex===currentViewIndex) {
+                    @if (sliderIndex===currentViewIndex()) {
                       <td class="calendar-cell"
-                        [ngClass]="{'calendar-event-wrap':views[sliderIndex].allDayEvents.length>0}"
-                        [ngStyle]="{height: 25*views[sliderIndex].allDayEvents.length+'px'}">
-                        <ng-template [ngTemplateOutlet]="dayviewAllDayEventSectionTemplate"
-                          [ngTemplateOutletContext]="{allDayEvents:views[sliderIndex].allDayEvents,eventTemplate:dayviewAllDayEventTemplate}">
+                        [ngClass]="{'calendar-event-wrap':view.allDayEvents.length>0}"
+                        [ngStyle]="{height: 25*view.allDayEvents.length+'px'}">
+                        <ng-template [ngTemplateOutlet]="dayviewAllDayEventSectionTemplate()"
+                          [ngTemplateOutletContext]="{allDayEvents:view.allDayEvents,eventTemplate:dayviewAllDayEventTemplate()}">
                         </ng-template>
                       </td>
                     }
-                    @if (sliderIndex!==currentViewIndex) {
+                    @if (sliderIndex!==currentViewIndex()) {
                       <td class="calendar-cell"
-                        [ngClass]="{'calendar-event-wrap':views[sliderIndex].allDayEvents.length>0}"
-                        [ngStyle]="{height: 25*views[sliderIndex].allDayEvents.length+'px'}">
-                        <ng-template [ngTemplateOutlet]="dayviewInactiveAllDayEventSectionTemplate"
-                          [ngTemplateOutletContext]="{allDayEvents:views[sliderIndex].allDayEvents,eventTemplate:dayviewAllDayEventTemplate}">
+                        [ngClass]="{'calendar-event-wrap':view.allDayEvents.length>0}"
+                        [ngStyle]="{height: 25*view.allDayEvents.length+'px'}">
+                        <ng-template [ngTemplateOutlet]="dayviewInactiveAllDayEventSectionTemplate()"
+                          [ngTemplateOutletContext]="{allDayEvents:view.allDayEvents,eventTemplate:dayviewAllDayEventTemplate()}">
                         </ng-template>
                       </td>
                     }
@@ -32,20 +33,20 @@
               </table>
             </div>
           </div>
-          @if (sliderIndex===currentViewIndex) {
+          @if (sliderIndex===currentViewIndex()) {
             <init-position-scroll class="dayview-normal-event-container"
-              [initPosition]="initScrollPosition" [emitEvent]="preserveScrollPosition"
+              [initPosition]="initScrollPosition()" [emitEvent]="preserveScrollPosition()"
               (onScroll)="setScrollPosition($event)">
               <table class="table table-bordered table-fixed dayview-normal-event-table">
                 <tbody>
-                  @for (tm of views[sliderIndex].rows; track tm; let i = $index) {
+                  @for (tm of view.rows; track $index; let i = $index) {
                     <tr>
                       <td class="calendar-hour-column text-center">
-                        {{hourColumnLabels[i]}}
+                        {{hourColumnLabels()[i]}}
                       </td>
                       <td class="calendar-cell" tappable (click)="select(tm)">
-                        <ng-template [ngTemplateOutlet]="dayviewNormalEventSectionTemplate"
-                          [ngTemplateOutletContext]="{tm:tm, hourParts: hourParts, eventTemplate:dayviewNormalEventTemplate}">
+                        <ng-template [ngTemplateOutlet]="dayviewNormalEventSectionTemplate()"
+                          [ngTemplateOutletContext]="{tm:tm, hourParts: hourParts(), eventTemplate:dayviewNormalEventTemplate()}">
                         </ng-template>
                       </td>
                     </tr>
@@ -54,19 +55,19 @@
               </table>
             </init-position-scroll>
           }
-          @if (sliderIndex!==currentViewIndex) {
+          @if (sliderIndex!==currentViewIndex()) {
             <init-position-scroll class="dayview-normal-event-container"
-              [initPosition]="initScrollPosition">
+              [initPosition]="initScrollPosition()">
               <table class="table table-bordered table-fixed dayview-normal-event-table">
                 <tbody>
-                  @for (tm of views[sliderIndex].rows; track tm; let i = $index) {
+                  @for (tm of view.rows; track $index; let i = $index) {
                     <tr>
                       <td class="calendar-hour-column text-center">
-                        {{hourColumnLabels[i]}}
+                        {{hourColumnLabels()[i]}}
                       </td>
                       <td class="calendar-cell">
-                        <ng-template [ngTemplateOutlet]="dayviewInactiveNormalEventSectionTemplate"
-                          [ngTemplateOutletContext]="{tm:tm, hourParts: hourParts, eventTemplate:dayviewNormalEventTemplate}">
+                        <ng-template [ngTemplateOutlet]="dayviewInactiveNormalEventSectionTemplate()"
+                          [ngTemplateOutletContext]="{tm:tm, hourParts: hourParts(), eventTemplate:dayviewNormalEventTemplate()}">
                         </ng-template>
                       </td>
                     </tr>
@@ -76,15 +77,15 @@
             </init-position-scroll>
           }
         }
-        @if (dayviewShowCategoryView) {
+        @if (dayviewShowCategoryView()) {
           <div class="dayview-category-header">
             <table class="table table-fixed table-bordered dayview-category-header-table">
               <thead>
                 <tr>
                   <th class="dayview-category-header-item calendar-hour-column"></th>
-                  @for (category of dayviewCategorySource; track category) {
+                  @for (category of dayviewCategorySource(); track category) {
                     <th class="dayview-category-header-item">
-                      <ng-template [ngTemplateOutlet]="dayviewCategoryItemTemplate" [ngTemplateOutletContext]="{category}">
+                      <ng-template [ngTemplateOutlet]="dayviewCategoryItemTemplate()" [ngTemplateOutletContext]="{category}">
                       </ng-template>
                     </th>
                   }
@@ -93,24 +94,24 @@
             </table>
           </div>
           <div class="dayview-allday-table">
-            <div class="dayview-allday-label">{{ allDayLabel }}</div>
+            <div class="dayview-allday-label">{{ allDayLabel() }}</div>
             <div class="dayview-allday-content-wrapper dayview-allday-category-wrapper scroll-content">
               <table class="table table-fixed table-bordered dayview-allday-content-table">
                 <tbody>
                   <tr>
-                    @for (category of dayviewCategorySource; track category) {
+                    @for (category of dayviewCategorySource(); track category) {
                       <td class="calendar-cell">
                         <div class="calendar-event-wrap">
-                          @if (sliderIndex === currentViewIndex) {
+                          @if (sliderIndex === currentViewIndex()) {
                             <ng-template
-                              [ngTemplateOutlet]="dayviewAllDayEventSectionTemplate"
-                              [ngTemplateOutletContext]="{allDayEvents: views[currentViewIndex].categorizedAllDayEventsMap.get(category)!, eventTemplate: dayviewAllDayEventTemplate}">
+                              [ngTemplateOutlet]="dayviewAllDayEventSectionTemplate()"
+                              [ngTemplateOutletContext]="{allDayEvents: view.categorizedAllDayEventsMap.get(category)!, eventTemplate: dayviewAllDayEventTemplate()}">
                             </ng-template>
                           }
-                          @if (sliderIndex !== currentViewIndex ) {
+                          @if (sliderIndex !== currentViewIndex() ) {
                             <ng-template
-                              [ngTemplateOutlet]="dayviewInactiveAllDayEventSectionTemplate"
-                              [ngTemplateOutletContext]="{allDayEvents: views[currentViewIndex].categorizedAllDayEventsMap.get(category)!, eventTemplate: dayviewAllDayEventTemplate}">
+                              [ngTemplateOutlet]="dayviewInactiveAllDayEventSectionTemplate()"
+                              [ngTemplateOutletContext]="{allDayEvents: view.categorizedAllDayEventsMap.get(category)!, eventTemplate: dayviewAllDayEventTemplate()}">
                             </ng-template>
                           }
                         </div>
@@ -121,31 +122,31 @@
               </table>
             </div>
           </div>
-          @if (sliderIndex === currentViewIndex) {
+          @if (sliderIndex === currentViewIndex()) {
             <init-position-scroll
               class="dayview-normal-event-container dayview-categorized-normal-event-container"
-              [initPosition]="initScrollPosition" [emitEvent]="preserveScrollPosition"
+              [initPosition]="initScrollPosition()" [emitEvent]="preserveScrollPosition()"
               (onScroll)="setScrollPosition($event)">
               <table class="table table-bordered table-fixed dayview-normal-event-table">
                 <tbody>
-                  @for (row of views[sliderIndex].rows; track row; let i = $index) {
+                  @for (row of view.rows; track $index; let i = $index) {
                     <tr>
                       <td class="calendar-hour-column text-center">
-                        {{ hourColumnLabels[i] }}
+                        {{ hourColumnLabels()[i] }}
                       </td>
-                      @if (dayviewCategorySource?.size === 0) {
+                      @if (dayviewCategorySource()?.size === 0) {
                         <td class="calendar-cell" (click)="select(row)" tappable>
-                          <ng-template [ngTemplateOutlet]="dayviewNormalEventSectionTemplate"
-                            [ngTemplateOutletContext]="{tm: { events: [], time: row.time }, hourParts, eventTemplate: dayviewNormalEventTemplate}">
+                          <ng-template [ngTemplateOutlet]="dayviewNormalEventSectionTemplate()"
+                            [ngTemplateOutletContext]="{tm: { events: [], time: row.time }, hourParts: hourParts(), eventTemplate: dayviewNormalEventTemplate()}">
                           </ng-template>
                         </td>
                       }
-                      @for (category of dayviewCategorySource; track category) {
+                      @for (category of dayviewCategorySource(); track category) {
                         <td class="calendar-cell" (click)="select(row, category)"
                           tappable>
                           <ng-template
-                            [ngTemplateOutlet]="dayviewNormalEventSectionTemplate"
-                            [ngTemplateOutletContext]="{tm: { events: $safeNavigationMigration(row.eventsGroupByCategory?.get(category))!, time: row.time }, hourParts, category, eventTemplate: dayviewNormalEventTemplate}">
+                            [ngTemplateOutlet]="dayviewNormalEventSectionTemplate()"
+                            [ngTemplateOutletContext]="{tm: { events: $safeNavigationMigration(row.eventsGroupByCategory?.get(category))!, time: row.time }, hourParts: hourParts(), category, eventTemplate: dayviewNormalEventTemplate()}">
                           </ng-template>
                         </td>
                       }
@@ -155,30 +156,30 @@
               </table>
             </init-position-scroll>
           }
-          @if (sliderIndex !== currentViewIndex) {
+          @if (sliderIndex !== currentViewIndex()) {
             <init-position-scroll
               class="dayview-normal-event-container dayview-categorized-normal-event-container"
-              [initPosition]="initScrollPosition">
+              [initPosition]="initScrollPosition()">
               <table class="table table-bordered table-fixed dayview-normal-event-table">
                 <tbody>
-                  @for (row of views[sliderIndex].rows; track row; let i = $index) {
+                  @for (row of view.rows; track $index; let i = $index) {
                     <tr>
                       <td class="calendar-hour-column text-center">
-                        {{ hourColumnLabels[i] }}
+                        {{ hourColumnLabels()[i] }}
                       </td>
-                      @if (dayviewCategorySource?.size === 0) {
+                      @if (dayviewCategorySource()?.size === 0) {
                         <td class="calendar-cell" (click)="select(row)" tappable>
-                          <ng-template [ngTemplateOutlet]="dayviewInactiveNormalEventSectionTemplate"
-                            [ngTemplateOutletContext]="{tm: { events: [], time: row.time }, hourParts, eventTemplate: dayviewNormalEventTemplate}">
+                          <ng-template [ngTemplateOutlet]="dayviewInactiveNormalEventSectionTemplate()"
+                            [ngTemplateOutletContext]="{tm: { events: [], time: row.time }, hourParts: hourParts(), eventTemplate: dayviewNormalEventTemplate()}">
                           </ng-template>
                         </td>
                       }
-                      @for (category of dayviewCategorySource; track category) {
+                      @for (category of dayviewCategorySource(); track category) {
                         <td class="calendar-cell" (click)="select(row, category)"
                           tappable>
                           <ng-template
-                            [ngTemplateOutlet]="dayviewInactiveNormalEventSectionTemplate"
-                            [ngTemplateOutletContext]="{tm: { events: $safeNavigationMigration(row.eventsGroupByCategory?.get(category))!, time: row.time }, hourParts, category, eventTemplate: dayviewNormalEventTemplate}">
+                            [ngTemplateOutlet]="dayviewInactiveNormalEventSectionTemplate()"
+                            [ngTemplateOutletContext]="{tm: { events: $safeNavigationMigration(row.eventsGroupByCategory?.get(category))!, time: row.time }, hourParts: hourParts(), category, eventTemplate: dayviewNormalEventTemplate()}">
                           </ng-template>
                         </td>
                       }

@@ -1,162 +1,32 @@
-import {Injectable} from '@angular/core';
-import {Observable, Subject} from 'rxjs';
+import { Injectable, signal } from '@angular/core';
+import { Observable, Subject } from 'rxjs';
 
-import {ICalendarComponent, IView, CalendarMode, QueryMode} from './calendar.interface';
-
+/**
+ * State shared by a `<calendar>` and its active view, provided by `CalendarComponent` (one instance
+ * per calendar, so switching between month, week and day views keeps the same date).
+ */
 @Injectable()
 export class CalendarService {
-    queryMode!: QueryMode;
-    currentDateChangedFromParent$: Observable<Date>;
-    currentDateChangedFromChildren$: Observable<Date>;
-    eventSourceChanged$: Observable<void>;
-    slideChanged$: Observable<number>;
-    slideUpdated$: Observable<void>;
+    private readonly date = signal(new Date());
+    private readonly dateFromParent = signal<Date | undefined>(undefined);
+    private readonly dateFromViews = new Subject<Date>();
 
-    private _currentDate: Date = new Date();
-    private currentDateChangedFromParent = new Subject<Date>();
-    private currentDateChangedFromChildren = new Subject<Date>();
-    private eventSourceChanged = new Subject<void>();
-    private slideChanged = new Subject<number>();
-    private slideUpdated = new Subject<void>();
+    /** Date the calendar is centred on, whoever set it last (the consumer, a swipe, a selection). */
+    readonly currentDate = this.date.asReadonly();
 
-    constructor() {
-        this.currentDateChangedFromParent$ = this.currentDateChangedFromParent.asObservable();
-        this.currentDateChangedFromChildren$ = this.currentDateChangedFromChildren.asObservable();
-        this.eventSourceChanged$ = this.eventSourceChanged.asObservable();
-        this.slideChanged$ = this.slideChanged.asObservable();
-        this.slideUpdated$ = this.slideUpdated.asObservable();
-    }
+    /** Last date pushed by the consumer through `[currentDate]`: views rebuild around each new one. */
+    readonly parentDate = this.dateFromParent.asReadonly();
 
-    setCurrentDate(val: Date, fromParent = false) {
-        this._currentDate = new Date(val);
+    /** Dates set by the views (navigation, selection), re-emitted by `CalendarComponent`. */
+    readonly currentDateChangedFromViews$: Observable<Date> = this.dateFromViews.asObservable();
+
+    setCurrentDate(value: Date, fromParent = false) {
+        const date = new Date(value);
+        this.date.set(date);
         if (fromParent) {
-            this.currentDateChangedFromParent.next(val);
+            this.dateFromParent.set(date);
         } else {
-            this.currentDateChangedFromChildren.next(val);
+            this.dateFromViews.next(value);
         }
-    }
-
-    get currentDate(): Date {
-        return this._currentDate;
-    }
-
-    rangeChanged(component: ICalendarComponent) {
-        if (this.queryMode === 'local') {
-            if (component.eventSource && component.onDataLoaded) {
-                component.onDataLoaded();
-            }
-        } else if (this.queryMode === 'remote') {
-            const rangeStart = new Date(component.range.startTime.getTime()),
-                rangeEnd = new Date(component.range.endTime.getTime());
-
-            rangeStart.setHours(0);
-            if (rangeStart.getHours() === 23) {
-                rangeStart.setTime(rangeStart.getTime() + 3600000);
-            }
-
-            rangeEnd.setHours(0);
-            if (rangeEnd.getHours() === 23) {
-                rangeEnd.setTime(rangeEnd.getTime() + 3600000);
-            }
-            component.onRangeChanged.emit({
-                startTime: rangeStart,
-                endTime: rangeEnd
-            });
-        }
-    }
-
-    private getStep(mode: CalendarMode): { years: number; months: number; days: number; } {
-        switch (mode) {
-            case 'month':
-                return {
-                    years: 0,
-                    months: 1,
-                    days: 0
-                };
-            case 'week':
-                return {
-                    years: 0,
-                    months: 0,
-                    days: 7
-                };
-            case 'day':
-                return {
-                    years: 0,
-                    months: 0,
-                    days: 1
-                };
-        }
-    }
-
-    getAdjacentCalendarDate(mode: CalendarMode, direction: number): Date {
-        let calculateCalendarDate = this.currentDate;
-        const step = this.getStep(mode),
-            year = calculateCalendarDate.getFullYear() + direction * step.years,
-            month = calculateCalendarDate.getMonth() + direction * step.months,
-            date = calculateCalendarDate.getDate() + direction * step.days;
-
-        calculateCalendarDate = new Date(year, month, date, 12, 0, 0);
-
-        if (mode === 'month') {
-            const firstDayInNextMonth = new Date(year, month + 1, 1, 12, 0, 0);
-            if (firstDayInNextMonth.getTime() <= calculateCalendarDate.getTime()) {
-                calculateCalendarDate = new Date(firstDayInNextMonth.getTime() - 24 * 60 * 60 * 1000);
-            }
-        }
-        return calculateCalendarDate;
-    }
-
-    getAdjacentViewStartTime(component: ICalendarComponent, direction: number): Date {
-        const adjacentCalendarDate = this.getAdjacentCalendarDate(component.mode, direction);
-        return component.getRange(adjacentCalendarDate).startTime;
-    }
-
-    populateAdjacentViews(component: ICalendarComponent) {
-        let currentViewStartDate: Date,
-            currentViewData: IView[],
-            toUpdateViewIndex: number,
-            currentViewIndex = component.currentViewIndex;
-
-        if (component.direction === 1) {
-            currentViewStartDate = this.getAdjacentViewStartTime(component, 1);
-            toUpdateViewIndex = (currentViewIndex + 1) % 3;
-            component.views[toUpdateViewIndex] = component.getViewData(currentViewStartDate);
-        } else if (component.direction === -1) {
-            currentViewStartDate = this.getAdjacentViewStartTime(component, -1);
-            toUpdateViewIndex = (currentViewIndex + 2) % 3;
-            component.views[toUpdateViewIndex] = component.getViewData(currentViewStartDate);
-        } else {
-            if (!component.views) {
-                currentViewData = [];
-                currentViewStartDate = component.range.startTime;
-                currentViewData.push(component.getViewData(currentViewStartDate));
-                currentViewStartDate = this.getAdjacentViewStartTime(component, 1);
-                currentViewData.push(component.getViewData(currentViewStartDate));
-                currentViewStartDate = this.getAdjacentViewStartTime(component, -1);
-                currentViewData.push(component.getViewData(currentViewStartDate));
-                component.views = currentViewData;
-            } else {
-                currentViewStartDate = component.range.startTime;
-                component.views[currentViewIndex] = component.getViewData(currentViewStartDate);
-                currentViewStartDate = this.getAdjacentViewStartTime(component, -1);
-                toUpdateViewIndex = (currentViewIndex + 2) % 3;
-                component.views[toUpdateViewIndex] = component.getViewData(currentViewStartDate);
-                currentViewStartDate = this.getAdjacentViewStartTime(component, 1);
-                toUpdateViewIndex = (currentViewIndex + 1) % 3;
-                component.views[toUpdateViewIndex] = component.getViewData(currentViewStartDate);
-            }
-        }
-    }
-
-    loadEvents() {
-        this.eventSourceChanged.next();
-    }
-
-    slide(direction: number) {
-        this.slideChanged.next(direction);
-    }
-
-    update() {
-        this.slideUpdated.next();
     }
 }

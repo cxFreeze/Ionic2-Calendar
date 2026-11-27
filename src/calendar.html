@@ -5,7 +5,7 @@
   let-noEventsLabel="noEventsLabel">
   @if (showEventDetail) {
     <ion-list class="event-detail-container" has-bouncing="false" overflow-scroll="false">
-      @for (event of selectedDate?.events; track event) {
+      @for (event of selectedDate?.events; track $index) {
         <ion-item (click)="eventSelected(event)">
           @if (!event.allDay) {
             <span class="monthview-eventdetail-timecolumn">{{event.startTime|date: 'HH:mm'}}
@@ -14,7 +14,7 @@
             </span>
           }
           @if (event.allDay) {
-            <span class="monthview-eventdetail-timecolumn">{{allDayLabel}}</span>
+            <span class="monthview-eventdetail-timecolumn">{{allDayLabel()}}</span>
           }
           <span class="event-detail"> | {{event.title}} </span>
           @if (event.categoryId) {
@@ -46,7 +46,7 @@
   @if (day.events) {
     <div [ngClass]="{'calendar-event-wrap': day.events}"
       [ngStyle]="{height: 25*day.events.length+'px'}">
-      @for (displayEvent of day.events; track displayEvent) {
+      @for (displayEvent of day.events; track $index) {
         <div class="calendar-event" tappable
           (click)="eventSelected(displayEvent.event)"
           [ngStyle]="{top: 25*displayEvent.position+'px', width: 100*(displayEvent.endIndex-displayEvent.startIndex)+'%', height: '25px'}">
@@ -59,7 +59,7 @@
 </ng-template>
 <ng-template #defaultDayViewAllDayEventSectionTemplate let-allDayEvents="allDayEvents"
   let-eventTemplate="eventTemplate">
-  @for (displayEvent of allDayEvents; track displayEvent; let eventIndex = $index) {
+  @for (displayEvent of allDayEvents; track $index; let eventIndex = $index) {
     <div class="calendar-event" tappable
       (click)="eventSelected(displayEvent.event)" [ngStyle]="{top: 25*eventIndex+'px',width: '100%',height:'25px'}">
       <ng-template [ngTemplateOutlet]="eventTemplate" [ngTemplateOutletContext]="{displayEvent:displayEvent}">
@@ -70,7 +70,7 @@
 <ng-template #defaultNormalEventSectionTemplate let-tm="tm" let-hourParts="hourParts" let-eventTemplate="eventTemplate">
   @if (tm.events) {
     <div [ngClass]="{'calendar-event-wrap': tm.events}">
-      @for (displayEvent of tm.events; track displayEvent) {
+      @for (displayEvent of tm.events; track $index) {
         <div class="calendar-event" tappable
           (click)="eventSelected(displayEvent.event)"
           [ngStyle]="{top: (37*displayEvent.startOffset/hourParts)+'px',left: 100/displayEvent.overlapNumber*displayEvent.position+'%', width: 100/displayEvent.overlapNumber+'%', height: 37*(displayEvent.endIndex -displayEvent.startIndex - (displayEvent.endOffset + displayEvent.startOffset)/hourParts)+'px'}">
@@ -86,59 +86,59 @@
 <ng-template #defaultInactiveNormalEventSectionTemplate>
 </ng-template>
 
-<div class="{{calendarMode}}view-container">
-  @switch (calendarMode) {
+<div class="{{calendarMode()}}view-container">
+  @switch (calendarMode()) {
     @case ('month') {
-      <monthview [formatDay]="formatDay" [formatDayHeader]="formatDayHeader"
-        [formatMonthTitle]="formatMonthTitle" [startingDayMonth]="startingDayMonth" [showEventDetail]="showEventDetail"
-        [noEventsLabel]="noEventsLabel" [autoSelect]="autoSelect" [eventSource]="eventSource"
-        [markDisabled]="markDisabled"
-        [monthviewDisplayEventTemplate]="monthviewDisplayEventTemplate||monthviewDefaultDisplayEventTemplate"
-        [monthviewInactiveDisplayEventTemplate]="monthviewInactiveDisplayEventTemplate||monthviewDefaultDisplayEventTemplate"
-        [monthviewEventDetailTemplate]="monthviewEventDetailTemplate||monthviewDefaultEventDetailTemplate"
-        [locale]="locale" [dateFormatter]="dateFormatter" [dir]="dir" [lockSwipeToPrev]="lockSwipeToPrev"
-        [lockSwipeToNext]="lockSwipeToNext" [lockSwipes]="lockSwipes" [sliderOptions]="sliderOptions"
+      <monthview [formatDay]="formatDay()" [formatDayHeader]="formatDayHeader()"
+        [formatMonthTitle]="formatMonthTitle()" [startingDayMonth]="startingDayMonth()" [showEventDetail]="showEventDetail()"
+        [noEventsLabel]="noEventsLabel()" [autoSelect]="autoSelect()" [eventSource]="eventSource()"
+        [queryMode]="queryMode()" [markDisabled]="markDisabled()"
+        [monthviewDisplayEventTemplate]="monthviewDisplayEventTemplate()||monthviewDefaultDisplayEventTemplate"
+        [monthviewInactiveDisplayEventTemplate]="monthviewInactiveDisplayEventTemplate()||monthviewDefaultDisplayEventTemplate"
+        [monthviewEventDetailTemplate]="monthviewEventDetailTemplate()||monthviewDefaultEventDetailTemplate"
+        [locale]="effectiveLocale()" [dateFormatter]="dateFormatter()" [dir]="dir()" [lockSwipeToPrev]="lockSwipeToPrev()"
+        [lockSwipeToNext]="lockSwipeToNext()" [lockSwipes]="lockSwipes()" [sliderOptions]="sliderOptions()"
         (onRangeChanged)="rangeChanged($event)" (onEventSelected)="eventSelected($event)"
         (onTimeSelected)="timeSelected($event)" (onTitleChanged)="titleChanged($event)">
       </monthview>
     }
     @case ('week') {
-      <weekview [formatWeekTitle]="formatWeekTitle"
-        [formatWeekViewDayHeader]="formatWeekViewDayHeader" [formatHourColumn]="formatHourColumn"
-        [startingDayWeek]="startingDayWeek" [allDayLabel]="allDayLabel" [hourParts]="hourParts"
-        [autoSelect]="autoSelect" [hourSegments]="hourSegments" [eventSource]="eventSource"
-        [markDisabled]="markDisabled" [weekviewHeaderTemplate]="weekviewHeaderTemplate||defaultWeekviewHeaderTemplate"
-        [weekviewAllDayEventTemplate]="weekviewAllDayEventTemplate||defaultAllDayEventTemplate"
-        [weekviewNormalEventTemplate]="weekviewNormalEventTemplate||defaultNormalEventTemplate"
-        [weekviewAllDayEventSectionTemplate]="weekviewAllDayEventSectionTemplate||defaultWeekViewAllDayEventSectionTemplate"
-        [weekviewNormalEventSectionTemplate]="weekviewNormalEventSectionTemplate||defaultNormalEventSectionTemplate"
-        [weekviewInactiveAllDayEventSectionTemplate]="weekviewInactiveAllDayEventSectionTemplate||defaultInactiveAllDayEventSectionTemplate"
-        [weekviewInactiveNormalEventSectionTemplate]="weekviewInactiveNormalEventSectionTemplate||defaultInactiveNormalEventSectionTemplate"
-        [locale]="locale" [dateFormatter]="dateFormatter" [dir]="dir" [scrollToHour]="scrollToHour"
-        [preserveScrollPosition]="preserveScrollPosition" [lockSwipeToPrev]="lockSwipeToPrev"
-        [lockSwipeToNext]="lockSwipeToNext" [lockSwipes]="lockSwipes" [startHour]="startHour" [endHour]="endHour"
-        [sliderOptions]="sliderOptions" (onRangeChanged)="rangeChanged($event)"
+      <weekview [formatWeekTitle]="formatWeekTitle()"
+        [formatWeekViewDayHeader]="formatWeekViewDayHeader()" [formatHourColumn]="formatHourColumn()"
+        [startingDayWeek]="startingDayWeek()" [allDayLabel]="allDayLabel()" [hourParts]="hourParts()"
+        [autoSelect]="autoSelect()" [hourSegments]="hourSegments()" [eventSource]="eventSource()"
+        [queryMode]="queryMode()" [markDisabled]="markDisabled()"
+        [weekviewHeaderTemplate]="weekviewHeaderTemplate()||defaultWeekviewHeaderTemplate"
+        [weekviewAllDayEventTemplate]="weekviewAllDayEventTemplate()||defaultAllDayEventTemplate"
+        [weekviewNormalEventTemplate]="weekviewNormalEventTemplate()||defaultNormalEventTemplate"
+        [weekviewAllDayEventSectionTemplate]="weekviewAllDayEventSectionTemplate()||defaultWeekViewAllDayEventSectionTemplate"
+        [weekviewNormalEventSectionTemplate]="weekviewNormalEventSectionTemplate()||defaultNormalEventSectionTemplate"
+        [weekviewInactiveAllDayEventSectionTemplate]="weekviewInactiveAllDayEventSectionTemplate()||defaultInactiveAllDayEventSectionTemplate"
+        [weekviewInactiveNormalEventSectionTemplate]="weekviewInactiveNormalEventSectionTemplate()||defaultInactiveNormalEventSectionTemplate"
+        [locale]="effectiveLocale()" [dateFormatter]="dateFormatter()" [dir]="dir()" [scrollToHour]="scrollToHour()"
+        [preserveScrollPosition]="preserveScrollPosition()" [lockSwipeToPrev]="lockSwipeToPrev()"
+        [lockSwipeToNext]="lockSwipeToNext()" [lockSwipes]="lockSwipes()" [startHour]="startHour()" [endHour]="endHour()"
+        [sliderOptions]="sliderOptions()" (onRangeChanged)="rangeChanged($event)"
         (onEventSelected)="eventSelected($event)" (onDayHeaderSelected)="daySelected($event)"
         (onTimeSelected)="timeSelected($event)" (onTitleChanged)="titleChanged($event)">
       </weekview>
     }
     @case ('day') {
-      <dayview [formatDayTitle]="formatDayTitle" [formatHourColumn]="formatHourColumn"
-        [allDayLabel]="allDayLabel" [hourParts]="hourParts" [hourSegments]="hourSegments" [eventSource]="eventSource"
-        [markDisabled]="markDisabled"
-        [dayviewCategoryItemTemplate]="dayviewCategoryItemTemplate||defaultCategoryItemTemplate"
-        [dayviewAllDayEventTemplate]="dayviewAllDayEventTemplate||defaultAllDayEventTemplate"
-        [dayviewNormalEventTemplate]="dayviewNormalEventTemplate||defaultNormalEventTemplate"
-        [dayviewAllDayEventSectionTemplate]="dayviewAllDayEventSectionTemplate||defaultDayViewAllDayEventSectionTemplate"
-        [dayviewNormalEventSectionTemplate]="dayviewNormalEventSectionTemplate||defaultNormalEventSectionTemplate"
-        [dayviewInactiveAllDayEventSectionTemplate]="dayviewInactiveAllDayEventSectionTemplate||defaultInactiveAllDayEventSectionTemplate"
-        [dayviewInactiveNormalEventSectionTemplate]="dayviewInactiveNormalEventSectionTemplate||defaultInactiveNormalEventSectionTemplate"
-        [locale]="locale" [dateFormatter]="dateFormatter" [dir]="dir" [scrollToHour]="scrollToHour"
-        [preserveScrollPosition]="preserveScrollPosition" [lockSwipeToPrev]="lockSwipeToPrev"
-        [lockSwipeToNext]="lockSwipeToNext" [lockSwipes]="lockSwipes" [startHour]="startHour" [endHour]="endHour"
-        [sliderOptions]="sliderOptions" (onRangeChanged)="rangeChanged($event)"
-        [dayviewCategorySource]="dayviewCategorySource"
-        [dayviewShowCategoryView]="dayviewShowCategoryView"
+      <dayview [formatDayTitle]="formatDayTitle()" [formatHourColumn]="formatHourColumn()"
+        [allDayLabel]="allDayLabel()" [hourParts]="hourParts()" [hourSegments]="hourSegments()" [eventSource]="eventSource()"
+        [queryMode]="queryMode()" [markDisabled]="markDisabled()"
+        [dayviewCategoryItemTemplate]="dayviewCategoryItemTemplate()||defaultCategoryItemTemplate"
+        [dayviewAllDayEventTemplate]="dayviewAllDayEventTemplate()||defaultAllDayEventTemplate"
+        [dayviewNormalEventTemplate]="dayviewNormalEventTemplate()||defaultNormalEventTemplate"
+        [dayviewAllDayEventSectionTemplate]="dayviewAllDayEventSectionTemplate()||defaultDayViewAllDayEventSectionTemplate"
+        [dayviewNormalEventSectionTemplate]="dayviewNormalEventSectionTemplate()||defaultNormalEventSectionTemplate"
+        [dayviewInactiveAllDayEventSectionTemplate]="dayviewInactiveAllDayEventSectionTemplate()||defaultInactiveAllDayEventSectionTemplate"
+        [dayviewInactiveNormalEventSectionTemplate]="dayviewInactiveNormalEventSectionTemplate()||defaultInactiveNormalEventSectionTemplate"
+        [locale]="effectiveLocale()" [dateFormatter]="dateFormatter()" [dir]="dir()" [scrollToHour]="scrollToHour()"
+        [preserveScrollPosition]="preserveScrollPosition()" [lockSwipeToPrev]="lockSwipeToPrev()"
+        [lockSwipeToNext]="lockSwipeToNext()" [lockSwipes]="lockSwipes()" [startHour]="startHour()" [endHour]="endHour()"
+        [sliderOptions]="sliderOptions()" [dayviewCategorySource]="dayviewCategorySource()"
+        [dayviewShowCategoryView]="dayviewShowCategoryView()" (onRangeChanged)="rangeChanged($event)"
         (onEventSelected)="eventSelected($event)" (onTimeSelected)="timeSelected($event)"
         (onTitleChanged)="titleChanged($event)">
       </dayview>

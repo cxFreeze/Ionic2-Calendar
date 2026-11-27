@@ -1,27 +1,114 @@
 import {
-  Component,
-  OnInit,
-  OnChanges,
-  Input,
-  Output,
-  EventEmitter,
-  SimpleChanges,
-  TemplateRef,
-  OnDestroy,
-  AfterViewInit,
-  NgZone,
-  ViewChild,
-  ElementRef,
-  ChangeDetectorRef,
-  ChangeDetectionStrategy
+    AfterViewInit,
+    ChangeDetectionStrategy,
+    Component,
+    DestroyRef,
+    ElementRef,
+    OnInit,
+    TemplateRef,
+    computed,
+    effect,
+    inject,
+    input,
+    output,
+    signal,
+    viewChild
 } from '@angular/core';
-import {Subscription} from 'rxjs';
-import {DatePipe, NgClass, NgTemplateOutlet} from '@angular/common';
-import {Swiper} from 'swiper';
-import {SwiperOptions} from 'swiper/types';
+import { DatePipe, NgClass, NgTemplateOutlet } from '@angular/common';
+import { Swiper } from 'swiper';
+import { SwiperOptions } from 'swiper/types';
 
-import {ICalendarComponent, IEvent, IMonthView, IMonthViewRow, ITimeSelected, IRange, CalendarMode, IDateFormatter, IMonthViewDisplayEventTemplateContext} from './calendar.interface';
-import {CalendarService} from './calendar.service';
+import type {
+    IDateFormatter,
+    IEvent,
+    IMonthView,
+    IMonthViewDisplayEventTemplateContext,
+    IMonthViewRow,
+    IRange,
+    ITimeSelected,
+    QueryMode
+} from './calendar.interface';
+import { CalendarService } from './calendar.service';
+import {
+    ONE_DAY,
+    SLIDE_COUNT,
+    buildAdjacentViews,
+    dayDifference,
+    getAdjacentCalendarDate,
+    onChanges,
+    replaceAt,
+    toMidnightRange
+} from './calendar.utils';
+
+const CELL_COUNT = 42;
+
+function compareEvent(event1: IEvent, event2: IEvent): number {
+    if (event1.allDay) {
+        return 1;
+    } else if (event2.allDay) {
+        return -1;
+    }
+    return event1.startTime.getTime() - event2.startTime.getTime();
+}
+
+/** First day displayed by the month grid of `currentDate` (6 weeks starting on `startingDay`). */
+export function getMonthRange(currentDate: Date, startingDay: number): IRange {
+    const firstDayOfMonth = new Date(currentDate.getFullYear(), currentDate.getMonth(), 1, 12, 0, 0), // noon: no DST problem
+        difference = startingDay - firstDayOfMonth.getDay(),
+        numDisplayedFromPreviousMonth = difference > 0 ? 7 - difference : -difference,
+        startTime = new Date(firstDayOfMonth.getTime());
+
+    if (numDisplayedFromPreviousMonth > 0) {
+        startTime.setDate(-numDisplayedFromPreviousMonth + 1);
+    }
+    const endTime = new Date(startTime.getTime());
+    endTime.setDate(endTime.getDate() + CELL_COUNT);
+    return { startTime, endTime };
+}
+
+/** A copy of `view` whose cells hold the events of `eventSource` overlapping them, sorted. */
+export function fillMonthView(view: IMonthView, eventSource: readonly IEvent[] | undefined, range: IRange): IMonthView {
+    const dates: IMonthViewRow[] = view.dates.map(date => ({ ...date, events: [], hasEvent: false })),
+        { startTime, endTime } = range,
+        utcStartTime = Date.UTC(startTime.getFullYear(), startTime.getMonth(), startTime.getDate()),
+        utcEndTime = Date.UTC(endTime.getFullYear(), endTime.getMonth(), endTime.getDate()),
+        eps = 0.0006;
+
+    for (const event of eventSource ?? []) {
+        const eventStartTime = event.startTime,
+            eventEndTime = event.endTime;
+
+        let eventUTCStartTime: number,
+            eventUTCEndTime: number;
+        if (event.allDay) {
+            eventUTCStartTime = eventStartTime.getTime();
+            eventUTCEndTime = eventEndTime.getTime();
+        } else {
+            eventUTCStartTime = Date.UTC(eventStartTime.getFullYear(), eventStartTime.getMonth(), eventStartTime.getDate());
+            eventUTCEndTime = Date.UTC(eventEndTime.getFullYear(), eventEndTime.getMonth(), eventEndTime.getDate() + 1);
+        }
+
+        if (eventUTCEndTime <= utcStartTime || eventUTCStartTime >= utcEndTime) {
+            continue;
+        }
+
+        const timeDifferenceStart = eventUTCStartTime < utcStartTime ? 0 : (eventUTCStartTime - utcStartTime) / ONE_DAY,
+            timeDifferenceEnd = (Math.min(eventUTCEndTime, utcEndTime) - utcStartTime) / ONE_DAY,
+            endIndex = Math.ceil(timeDifferenceEnd - eps);
+
+        for (let index = Math.floor(timeDifferenceStart); index < endIndex; index += 1) {
+            dates[index].hasEvent = true;
+            dates[index].events.push(event);
+        }
+    }
+
+    for (const date of dates) {
+        if (date.hasEvent) {
+            date.events.sort(compareEvent);
+        }
+    }
+    return { ...view, dates };
+}
 
 @Component({
     selector: 'monthview',
@@ -30,462 +117,277 @@ import {CalendarService} from './calendar.service';
     styleUrls: ['./monthview.css'],
     changeDetection: ChangeDetectionStrategy.Eager
 })
-export class MonthViewComponent implements ICalendarComponent, OnInit, OnDestroy, OnChanges, AfterViewInit {
+export class MonthViewComponent implements OnInit, AfterViewInit {
+    private readonly calendarService = inject(CalendarService);
+    private readonly swiperElement = viewChild.required<ElementRef<HTMLElement>>('monthViewSwiper');
+    private slider?: Swiper;
 
-    constructor(private calendarService: CalendarService, private ref: ChangeDetectorRef) {
-    }  
+    readonly monthviewDisplayEventTemplate = input.required<TemplateRef<IMonthViewDisplayEventTemplateContext>>();
+    readonly monthviewInactiveDisplayEventTemplate = input.required<TemplateRef<IMonthViewDisplayEventTemplateContext>>();
+    readonly monthviewEventDetailTemplate = input.required<TemplateRef<IMonthViewDisplayEventTemplateContext>>();
 
-    private slider!: Swiper;
-    @ViewChild('monthViewSwiper') swiperElement?: ElementRef;
+    readonly formatDay = input<string>();
+    readonly formatDayHeader = input<string>();
+    readonly formatMonthTitle = input<string>();
+    readonly eventSource = input<IEvent[]>();
+    readonly queryMode = input<QueryMode>('local');
+    readonly startingDayMonth = input(0);
+    readonly showEventDetail = input<boolean>();
+    readonly noEventsLabel = input<string>();
+    readonly autoSelect = input(true);
+    readonly markDisabled = input<(date: Date) => boolean>();
+    readonly locale = input.required<string>();
+    readonly dateFormatter = input<IDateFormatter>();
+    readonly dir = input('');
+    readonly lockSwipeToPrev = input(false);
+    readonly lockSwipeToNext = input(false);
+    readonly lockSwipes = input(false);
+    readonly sliderOptions = input<SwiperOptions>();
 
-    @Input() monthviewDisplayEventTemplate!: TemplateRef<IMonthViewDisplayEventTemplateContext>;
-    @Input() monthviewInactiveDisplayEventTemplate!: TemplateRef<IMonthViewDisplayEventTemplateContext>;
-    @Input() monthviewEventDetailTemplate!: TemplateRef<IMonthViewDisplayEventTemplateContext>;
+    readonly onRangeChanged = output<IRange>();
+    readonly onEventSelected = output<IEvent>();
+    readonly onTimeSelected = output<ITimeSelected>();
+    readonly onTitleChanged = output<string>();
 
-    @Input() formatDay?: string;
-    @Input() formatDayHeader?: string;
-    @Input() formatMonthTitle?: string;
-    @Input() eventSource!: IEvent[];
-    @Input() startingDayMonth!: number;
-    @Input() showEventDetail?: boolean;
-    @Input() noEventsLabel?: string;
-    @Input() autoSelect = true;
-    @Input() markDisabled?: (date: Date) => boolean;
-    @Input() locale!: string;
-    @Input() dateFormatter?: IDateFormatter;
-    @Input() dir = '';
-    @Input() lockSwipeToPrev?: boolean = false;
-    @Input() lockSwipeToNext?: boolean = false;
-    @Input() lockSwipes?: boolean = false;
-    @Input() sliderOptions?: SwiperOptions;
+    readonly sliderIndexList = [0, 1, 2];
+    readonly rowIndexList = [0, 1, 2, 3, 4, 5];
+    readonly colIndexList = [0, 1, 2, 3, 4, 5, 6];
 
-    @Output() onRangeChanged = new EventEmitter<IRange>();
-    @Output() onEventSelected = new EventEmitter<IEvent>();
-    @Output() onTimeSelected = new EventEmitter<ITimeSelected>();
-    @Output() onTitleChanged = new EventEmitter<string>();
+    /** The three slides of the Swiper loop; `views()[currentViewIndex()]` is the one displayed. */
+    readonly views = signal<IMonthView[]>([]);
+    readonly currentViewIndex = signal(0);
+    /** Selected cell of the displayed month, whose events the detail list shows. */
+    readonly selectedDate = signal<IMonthViewRow | undefined>(undefined);
 
-    public views: IMonthView[] = [];
-    public currentViewIndex = 0;
-    public selectedDate?: IMonthViewRow;
-    public range!: IRange;
-    public mode: CalendarMode = 'month';
-    public direction = 0;
-
+    private range!: IRange;
     private moveOnSelected = false;
-    private inited = false;
 
-    private currentDateChangedFromParentSubscription?: Subscription;
-    private eventSourceChangedSubscription?: Subscription;
-    private slideChangedSubscription?: Subscription;
-    private slideUpdatedSubscription?: Subscription;
-
-    private formatDayLabel!: (date: Date) => string;
-    private formatDayHeaderLabel!: (date: Date) => string;
-    private formatTitle!: (date: Date) => string;
-
-    static getDates(startDate: Date, n: number): Date[] {
-        const dates = new Array(n),
-            current = new Date(startDate.getTime());
-        let i = 0;
-        while (i < n) {
-            dates[i++] = new Date(current.getTime());
-            current.setDate(current.getDate() + 1);
+    private readonly formatDayLabel = computed(() => {
+        const custom = this.dateFormatter()?.formatMonthViewDay;
+        if (custom) {
+            return custom;
         }
-        return dates;
-    }
+        const datePipe = new DatePipe('en-US'),
+            format = this.formatDay();
+        return (date: Date) => datePipe.transform(date, format) || '';
+    });
 
-    ngOnInit() {
-        if (!this.sliderOptions) {
-            this.sliderOptions = {};
+    private readonly formatDayHeaderLabel = computed(() => {
+        const custom = this.dateFormatter()?.formatMonthViewDayHeader;
+        if (custom) {
+            return custom;
         }
-        this.sliderOptions.loop = true;
-        this.sliderOptions.allowSlidePrev = !this.lockSwipeToPrev;
-        this.sliderOptions.allowSlideNext = !this.lockSwipeToNext;
-        this.sliderOptions.allowTouchMove = !this.lockSwipes;
+        const datePipe = new DatePipe(this.locale()),
+            format = this.formatDayHeader();
+        return (date: Date) => datePipe.transform(date, format) || '';
+    });
 
-        if (this.dateFormatter && this.dateFormatter.formatMonthViewDay) {
-            this.formatDayLabel = this.dateFormatter.formatMonthViewDay;
-        } else {
-            const dayLabelDatePipe = new DatePipe('en-US');
-            this.formatDayLabel = function(date: Date) {
-                return dayLabelDatePipe.transform(date, this.formatDay)||'';
-            };
+    private readonly formatTitle = computed(() => {
+        const custom = this.dateFormatter()?.formatMonthViewTitle;
+        if (custom) {
+            return custom;
         }
+        const datePipe = new DatePipe(this.locale()),
+            format = this.formatMonthTitle();
+        return (date: Date) => datePipe.transform(date, format) || '';
+    });
 
-        if (this.dateFormatter && this.dateFormatter.formatMonthViewDayHeader) {
-            this.formatDayHeaderLabel = this.dateFormatter.formatMonthViewDayHeader;
-        } else {
-            const datePipe = new DatePipe(this.locale);
-            this.formatDayHeaderLabel = function(date: Date) {
-                return datePipe.transform(date, this.formatDayHeader)||'';
-            };
-        }
-
-        if (this.dateFormatter && this.dateFormatter.formatMonthViewTitle) {
-            this.formatTitle = this.dateFormatter.formatMonthViewTitle;
-        } else {
-            const datePipe = new DatePipe(this.locale);
-            this.formatTitle = function(date: Date) {
-                return datePipe.transform(date, this.formatMonthTitle)||'';
-            };
-        }
-
-        this.refreshView();
-        this.inited = true;
-
-        this.currentDateChangedFromParentSubscription = this.calendarService.currentDateChangedFromParent$.subscribe(currentDate => {
-            this.refreshView();
-        });
-
-        this.eventSourceChangedSubscription = this.calendarService.eventSourceChanged$.subscribe(() => {
-            this.onDataLoaded();
-        });
-
-        this.slideChangedSubscription = this.calendarService.slideChanged$.subscribe(direction => {
-            if (direction === 1) {
-                this.slider.slideNext();
-            } else if (direction === -1) {
-                this.slider.slidePrev();
+    constructor() {
+        onChanges(() => this.calendarService.parentDate(), () => this.refreshView(0));
+        onChanges(() => this.eventSource(), eventSource => {
+            if (eventSource) {
+                this.onDataLoaded();
             }
         });
 
-        this.slideUpdatedSubscription = this.calendarService.slideUpdated$.subscribe(() => {
-            this.slider.update();
+        effect(() => {
+            const allowSlidePrev = !this.lockSwipeToPrev(),
+                allowSlideNext = !this.lockSwipeToNext(),
+                allowTouchMove = !this.lockSwipes();
+            if (this.slider) {
+                this.slider.allowSlidePrev = allowSlidePrev;
+                this.slider.allowSlideNext = allowSlideNext;
+                this.slider.allowTouchMove = allowTouchMove;
+            }
         });
+
+        inject(DestroyRef).onDestroy(() => this.slider?.destroy(true, false));
     }
 
-    ngOnDestroy() {
-        if (this.currentDateChangedFromParentSubscription) {
-            this.currentDateChangedFromParentSubscription.unsubscribe();
-            this.currentDateChangedFromParentSubscription = undefined;
-        }
-
-        if (this.eventSourceChangedSubscription) {
-            this.eventSourceChangedSubscription.unsubscribe();
-            this.eventSourceChangedSubscription = undefined;
-        }
-
-        if (this.slideChangedSubscription) {
-            this.slideChangedSubscription.unsubscribe();
-            this.slideChangedSubscription = undefined;
-        }
-
-        if (this.slideUpdatedSubscription) {
-            this.slideUpdatedSubscription.unsubscribe();
-            this.slideUpdatedSubscription = undefined;
-        }
-    }
-
-    ngOnChanges(changes: SimpleChanges) {
-        if (!this.inited) {
-            return;
-        }
-
-        const eventSourceChange = changes['eventSource'];
-        if (eventSourceChange && eventSourceChange.currentValue) {
-            this.onDataLoaded();
-        }
-
-        const lockSwipeToPrev = changes['lockSwipeToPrev'];
-        if (lockSwipeToPrev) {
-            this.slider.allowSlidePrev = !lockSwipeToPrev.currentValue;
-        }
-
-        const lockSwipeToNext = changes['lockSwipeToNext'];
-        if (lockSwipeToNext) {
-            this.slider.allowSlideNext = !lockSwipeToNext.currentValue;
-        }
-
-        const lockSwipes = changes['lockSwipes'];
-        if (lockSwipes) {
-            this.slider.allowTouchMove = !lockSwipes.currentValue;
-        }
+    ngOnInit() {
+        this.refreshView(0);
     }
 
     ngAfterViewInit() {
-        this.slider = new Swiper(this.swiperElement?.nativeElement, this.sliderOptions);
-        const me = this;
-
-        this.slider.on('transitionEnd', function(event) {
-            me.onSlideChanged(event.realIndex);
+        this.slider = new Swiper(this.swiperElement().nativeElement, {
+            ...this.sliderOptions(),
+            loop: true,
+            allowSlidePrev: !this.lockSwipeToPrev(),
+            allowSlideNext: !this.lockSwipeToNext(),
+            allowTouchMove: !this.lockSwipes()
         });
+        this.slider.on('transitionEnd', swiper => this.onSlideChanged(swiper.realIndex));
 
-        if(this.dir == 'rtl') {
+        if (this.dir() === 'rtl') {
             this.slider.changeLanguageDirection('rtl');
         }
-
-        const title = this.getTitle();
-        this.onTitleChanged.emit(title);
     }
 
-    setSwiperInstance(swiper: any) {
-        this.slider = swiper;
+    /** Navigation requested by `CalendarComponent.slideNext()` / `slidePrev()`. */
+    slide(direction: number) {
+        if (direction === 1) {
+            this.slider?.slideNext();
+        } else if (direction === -1) {
+            this.slider?.slidePrev();
+        }
     }
 
-    onSlideChanged(newViewIndex: number) {
-        if (newViewIndex === this.currentViewIndex) {
+    /** `CalendarComponent.update()`: recompute the Swiper layout (e.g. after a container resize). */
+    update() {
+        this.slider?.update();
+    }
+
+    /** `CalendarComponent.loadEvents()`: the consumer mutated the event source in place. */
+    loadEvents() {
+        this.onDataLoaded();
+    }
+
+    private onSlideChanged(newViewIndex: number) {
+        const currentViewIndex = this.currentViewIndex();
+        if (newViewIndex === currentViewIndex) {
             return;
         }
-        const direction = (newViewIndex === (this.currentViewIndex + 1) % 3) ? 1 : -1;
-        this.currentViewIndex = newViewIndex;
+        const direction = newViewIndex === (currentViewIndex + 1) % SLIDE_COUNT ? 1 : -1;
+        this.currentViewIndex.set(newViewIndex);
         this.move(direction);
     }
 
-    move(direction: number) {
+    private move(direction: number) {
         if (direction === 0) {
             return;
         }
-
-        this.direction = direction;
         if (!this.moveOnSelected) {
-            const adjacentDate = this.calendarService.getAdjacentCalendarDate(this.mode, direction);
+            const adjacentDate = getAdjacentCalendarDate(this.calendarService.currentDate(), 'month', direction);
             this.calendarService.setCurrentDate(adjacentDate);
         }
-        this.refreshView();
-        this.direction = 0;
+        this.refreshView(direction);
         this.moveOnSelected = false;
     }
 
-    createDateObject(date: Date): IMonthViewRow {
-        let disabled = false;
-        if (this.markDisabled) {
-            disabled = this.markDisabled(date);
-        }
-
+    private createDateObject(date: Date): IMonthViewRow {
         return {
             date,
             events: [],
-            label: this.formatDayLabel(date),
+            label: this.formatDayLabel()(date),
             secondary: false,
-            disabled
+            disabled: this.markDisabled()?.(date) ?? false
         };
     }
 
-    getViewData(startTime: Date): IMonthView {
-        const startDate = startTime,
-            date = startDate.getDate(),
-            month = (startDate.getMonth() + (date !== 1 ? 1 : 0)) % 12;
+    private getViewData(startTime: Date): IMonthView {
+        const date = startTime.getDate(),
+            month = (startTime.getMonth() + (date !== 1 ? 1 : 0)) % 12,
+            current = new Date(startTime.getTime()),
+            dates: IMonthViewRow[] = [];
 
-        const dates = MonthViewComponent.getDates(startDate, 42);
-        const days: IMonthViewRow[] = [];
-        for (let i = 0; i < 42; i++) {
-            const dateObject = this.createDateObject(dates[i]);
-            dateObject.secondary = dates[i].getMonth() !== month;
-            days[i] = dateObject;
+        for (let i = 0; i < CELL_COUNT; i++) {
+            const dateObject = this.createDateObject(new Date(current.getTime()));
+            dateObject.secondary = dateObject.date.getMonth() !== month;
+            dates.push(dateObject);
+            current.setDate(current.getDate() + 1);
         }
 
-        const dayHeaders: string[] = [];
-        for (let i = 0; i < 7; i++) {
-            dayHeaders.push(this.formatDayHeaderLabel(days[i].date));
-        }
+        const formatDayHeader = this.formatDayHeaderLabel();
         return {
-            dates: days,
-            dayHeaders
+            dates,
+            dayHeaders: dates.slice(0, 7).map(day => formatDayHeader(day.date))
         };
     }
 
     getHighlightClass(date: IMonthViewRow): string {
-        let className = '';
-
+        const classes: string[] = [];
         if (date.hasEvent) {
-            if (date.secondary) {
-                className = 'monthview-secondary-with-event';
-            } else {
-                className = 'monthview-primary-with-event';
-            }
+            classes.push(date.secondary ? 'monthview-secondary-with-event' : 'monthview-primary-with-event');
         }
-
         if (date.selected) {
-            if (className) {
-                className += ' ';
-            }
-            className += 'monthview-selected';
+            classes.push('monthview-selected');
         }
-
         if (date.current) {
-            if (className) {
-                className += ' ';
-            }
-            className += 'monthview-current';
+            classes.push('monthview-current');
         }
-
         if (date.secondary) {
-            if (className) {
-                className += ' ';
-            }
-            className += 'text-muted';
+            classes.push('text-muted');
         }
-
         if (date.disabled) {
-            if (className) {
-                className += ' ';
-            }
-            className += 'monthview-disabled';
+            classes.push('monthview-disabled');
         }
-        return className;
+        return classes.join(' ');
     }
 
-    getRange(currentDate: Date): IRange {
-        const year = currentDate.getFullYear(),
-            month = currentDate.getMonth(),
-            firstDayOfMonth = new Date(year, month, 1, 12, 0, 0), // set hour to 12 to avoid DST problem
+    private onDataLoaded() {
+        const index = this.currentViewIndex(),
+            view = fillMonthView(this.views()[index], this.eventSource(), this.range),
+            selectedDate = view.dates.find(date => date.selected);
 
-            difference = this.startingDayMonth - firstDayOfMonth.getDay(),
-            numDisplayedFromPreviousMonth = (difference > 0) ? 7 - difference : -difference,
-            startDate = new Date(firstDayOfMonth.getTime());
+        this.views.update(views => replaceAt(views, index, view));
+        this.selectedDate.set(selectedDate);
 
-        if (numDisplayedFromPreviousMonth > 0) {
-            startDate.setDate(-numDisplayedFromPreviousMonth + 1);
-        }
-
-        const endDate = new Date(startDate.getTime());
-        endDate.setDate(endDate.getDate() + 42);
-
-        return {
-            startTime: startDate,
-            endTime: endDate
-        };
-    }
-
-    onDataLoaded() {
-        const range = this.range,
-            eventSource = this.eventSource,
-            len = eventSource ? eventSource.length : 0,
-            startTime = range.startTime,
-            endTime = range.endTime,
-            utcStartTime = Date.UTC(startTime.getFullYear(), startTime.getMonth(), startTime.getDate()),
-            utcEndTime = Date.UTC(endTime.getFullYear(), endTime.getMonth(), endTime.getDate()),
-            currentViewIndex = this.currentViewIndex,
-            dates = this.views[currentViewIndex].dates,
-            oneDay = 86400000,
-            eps = 0.0006;
-
-        for (let r = 0; r < 42; r += 1) {
-            if (dates[r].hasEvent) {
-                dates[r].hasEvent = false;
-                dates[r].events = [];
-            }
-        }
-
-        for (let i = 0; i < len; i += 1) {
-            const event = eventSource[i],
-                eventStartTime = event.startTime,
-                eventEndTime = event.endTime;
-
-            let eventUTCStartTime: number,
-                eventUTCEndTime: number;
-            if (event.allDay) {
-                eventUTCStartTime = eventStartTime.getTime();
-                eventUTCEndTime = eventEndTime.getTime();
-            } else {
-                eventUTCStartTime = Date.UTC(eventStartTime.getFullYear(), eventStartTime.getMonth(), eventStartTime.getDate());
-                eventUTCEndTime = Date.UTC(eventEndTime.getFullYear(), eventEndTime.getMonth(), eventEndTime.getDate() + 1);
-            }
-
-            if (eventUTCEndTime <= utcStartTime || eventUTCStartTime >= utcEndTime) {
-                continue;
-            }
-
-            let timeDifferenceStart: number,
-                timeDifferenceEnd: number;
-
-            if (eventUTCStartTime < utcStartTime) {
-                timeDifferenceStart = 0;
-            } else {
-                timeDifferenceStart = (eventUTCStartTime - utcStartTime) / oneDay;
-            }
-
-            if (eventUTCEndTime > utcEndTime) {
-                timeDifferenceEnd = (utcEndTime - utcStartTime) / oneDay;
-            } else {
-                timeDifferenceEnd = (eventUTCEndTime - utcStartTime) / oneDay;
-            }
-
-            let index = Math.floor(timeDifferenceStart);
-            const endIndex = Math.ceil(timeDifferenceEnd - eps);
-            while (index < endIndex) {
-                dates[index].hasEvent = true;
-                let eventSet = dates[index].events;
-                if (eventSet) {
-                    eventSet.push(event);
-                } else {
-                    eventSet = [];
-                    eventSet.push(event);
-                    dates[index].events = eventSet;
-                }
-                index += 1;
-            }
-        }
-
-        for (let r = 0; r < 42; r += 1) {
-            if (dates[r].hasEvent) {
-                dates[r].events.sort(this.compareEvent);
-            }
-        }
-
-        if (this.autoSelect) {
-            let findSelected = false;
-            for (let r = 0; r < 42; r += 1) {
-                if (dates[r].selected) {
-                    this.selectedDate = dates[r];
-                    findSelected = true;
-                    break;
-                }
-            }
-
-            if (findSelected && this.selectedDate) {
-                this.onTimeSelected.emit({
-                    selectedTime: this.selectedDate.date,
-                    events: this.selectedDate.events,
-                    disabled: this.selectedDate.disabled
-                });
-            }
+        if (this.autoSelect() && selectedDate) {
+            this.onTimeSelected.emit({
+                selectedTime: selectedDate.date,
+                events: selectedDate.events,
+                disabled: selectedDate.disabled
+            });
         }
     }
 
-    refreshView() {
-        this.range = this.getRange(this.calendarService.currentDate);
+    /**
+     * Rebuilds the slides around the current date: all of them (`direction` 0) or only the one now
+     * ahead after a swipe. Then marks the selected and current days, emits the title and loads the
+     * events of the new range (local mode) or asks the consumer for them (remote mode).
+     */
+    private refreshView(direction: number) {
+        const currentDate = this.calendarService.currentDate(),
+            startingDay = this.startingDayMonth(),
+            index = this.currentViewIndex();
 
-        if (this.inited) {
-            const title = this.getTitle();
-            this.onTitleChanged.emit(title);
+        this.range = getMonthRange(currentDate, startingDay);
+        this.onTitleChanged.emit(this.getTitle());
+
+        const views = buildAdjacentViews(this.views(), index, direction, offset => {
+            const date = offset === 0 ? currentDate : getAdjacentCalendarDate(currentDate, 'month', offset);
+            return this.getViewData(getMonthRange(date, startingDay).startTime);
+        });
+        views[index] = this.updateCurrentView(this.range.startTime, views[index]);
+        this.views.set(views);
+
+        if (this.queryMode() === 'local') {
+            if (this.eventSource()) {
+                this.onDataLoaded();
+            }
+        } else {
+            this.onRangeChanged.emit(toMidnightRange(this.range));
         }
-        this.calendarService.populateAdjacentViews(this);
-        this.updateCurrentView(this.range.startTime, this.views[this.currentViewIndex]);
-        this.calendarService.rangeChanged(this);
-        this.ref.detectChanges();
     }
 
-    getTitle(): string {
+    private getTitle(): string {
         const currentViewStartDate = this.range.startTime,
             date = currentViewStartDate.getDate(),
             month = (currentViewStartDate.getMonth() + (date !== 1 ? 1 : 0)) % 12,
             year = currentViewStartDate.getFullYear() + (date !== 1 && month === 0 ? 1 : 0),
             headerDate = new Date(year, month, 1, 12, 0, 0, 0);
-        return this.formatTitle(headerDate);
-    }
-
-    private compareEvent(event1: IEvent, event2: IEvent): number {
-        if (event1.allDay) {
-            return 1;
-        } else if (event2.allDay) {
-            return -1;
-        } else {
-            return (event1.startTime.getTime() - event2.startTime.getTime());
-        }
+        return this.formatTitle()(headerDate);
     }
 
     select(viewDate: IMonthViewRow) {
-        if (!this.views) {
+        if (!this.views().length) {
             return;
         }
 
-        const selectedDate = viewDate.date,
-            events = viewDate.events;
+        const selectedDate = viewDate.date;
 
         if (!viewDate.disabled) {
-            const dates = this.views[this.currentViewIndex].dates,
-                currentCalendarDate = this.calendarService.currentDate,
+            const currentCalendarDate = this.calendarService.currentDate(),
                 currentMonth = currentCalendarDate.getMonth(),
                 currentYear = currentCalendarDate.getFullYear(),
                 selectedMonth = selectedDate.getMonth(),
@@ -502,57 +404,37 @@ export class MonthViewComponent implements ICalendarComponent, OnInit, OnDestroy
 
             this.calendarService.setCurrentDate(selectedDate);
             if (direction === 0) {
-                const currentViewStartDate = this.range.startTime,
-                    oneDay = 86400000,
-                    selectedDayDifference = Math.round((Date.UTC(selectedDate.getFullYear(), selectedDate.getMonth(), selectedDate.getDate()) - Date.UTC(currentViewStartDate.getFullYear(), currentViewStartDate.getMonth(), currentViewStartDate.getDate())) / oneDay);
-
-                for (let r = 0; r < 42; r += 1) {
-                    dates[r].selected = false;
-                }
-
-                if (selectedDayDifference >= 0 && selectedDayDifference < 42) {
-                    dates[selectedDayDifference].selected = true;
-                    this.selectedDate = dates[selectedDayDifference];
+                const selectedIndex = dayDifference(this.range.startTime, selectedDate);
+                if (selectedIndex >= 0 && selectedIndex < CELL_COUNT) {
+                    const index = this.currentViewIndex(),
+                        view = this.views()[index],
+                        dates = view.dates.map((date, i) => ({ ...date, selected: i === selectedIndex }));
+                    this.views.update(views => replaceAt(views, index, { ...view, dates }));
+                    this.selectedDate.set(dates[selectedIndex]);
                 }
             } else {
                 this.moveOnSelected = true;
-                this.slideView(direction);
+                this.slide(direction);
             }
         }
 
-        this.onTimeSelected.emit({selectedTime: selectedDate, events, disabled: viewDate.disabled});
-        this.ref.detectChanges();
+        this.onTimeSelected.emit({ selectedTime: selectedDate, events: viewDate.events, disabled: viewDate.disabled });
     }
 
-    slideView(direction: number) {
-        if (direction === 1) {
-            this.slider.slideNext();
-        } else if (direction === -1) {
-            this.slider.slidePrev();
-        }
-    }
+    /** A copy of `view` with today and the selected day (the current date) flagged. */
+    private updateCurrentView(currentViewStartDate: Date, view: IMonthView): IMonthView {
+        const selectedIndex = dayDifference(currentViewStartDate, this.calendarService.currentDate()),
+            todayIndex = dayDifference(currentViewStartDate, new Date()),
+            canSelect = selectedIndex >= 0 && selectedIndex < CELL_COUNT && !view.dates[selectedIndex].disabled &&
+                (this.autoSelect() || this.moveOnSelected),
+            dates = view.dates.map((date, i) => ({
+                ...date,
+                selected: canSelect && i === selectedIndex,
+                current: date.current || i === todayIndex
+            }));
 
-    updateCurrentView(currentViewStartDate: Date, view: IMonthView) {
-        const currentCalendarDate = this.calendarService.currentDate,
-            today = new Date(),
-            oneDay = 86400000,
-            selectedDayDifference = Math.round((Date.UTC(currentCalendarDate.getFullYear(), currentCalendarDate.getMonth(), currentCalendarDate.getDate()) - Date.UTC(currentViewStartDate.getFullYear(), currentViewStartDate.getMonth(), currentViewStartDate.getDate())) / oneDay),
-            currentDayDifference = Math.round((Date.UTC(today.getFullYear(), today.getMonth(), today.getDate()) - Date.UTC(currentViewStartDate.getFullYear(), currentViewStartDate.getMonth(), currentViewStartDate.getDate())) / oneDay);
-
-        for (let r = 0; r < 42; r += 1) {
-            view.dates[r].selected = false;
-        }
-
-        if (selectedDayDifference >= 0 && selectedDayDifference < 42 && !view.dates[selectedDayDifference].disabled && (this.autoSelect || this.moveOnSelected)) {
-            view.dates[selectedDayDifference].selected = true;
-            this.selectedDate = view.dates[selectedDayDifference];
-        } else {
-            this.selectedDate = undefined;
-        }
-
-        if (currentDayDifference >= 0 && currentDayDifference < 42) {
-            view.dates[currentDayDifference].current = true;
-        }
+        this.selectedDate.set(canSelect ? dates[selectedIndex] : undefined);
+        return { ...view, dates };
     }
 
     eventSelected(event: IEvent) {

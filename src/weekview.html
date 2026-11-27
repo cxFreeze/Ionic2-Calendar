@@ -1,15 +1,16 @@
 <div class="swiper weekview-swiper" #weekViewSwiper>
-  <div class="swiper-wrapper slides-container" [dir]="dir">
+  <div class="swiper-wrapper slides-container" [dir]="dir()">
     @for (sliderIndex of sliderIndexList; track sliderIndex) {
+      @let view = views()[sliderIndex];
       <div class="swiper-slide slide-container weekview-slide-container">
         <table class="table table-bordered table-fixed weekview-header">
           <thead>
             <tr>
               <th class="calendar-hour-column"></th>
-              @for (date of views[sliderIndex].dates; track date) {
+              @for (date of view.dates; track $index) {
                 <th class="weekview-header text-center"
                   [ngClass]="getHighlightClass(date)" (click)="daySelected(date)">
-                  <ng-template [ngTemplateOutlet]="weekviewHeaderTemplate"
+                  <ng-template [ngTemplateOutlet]="weekviewHeaderTemplate()"
                     [ngTemplateOutletContext]="{viewDate:date}">
                   </ng-template>
                 </th>
@@ -17,18 +18,18 @@
             </tr>
           </thead>
         </table>
-        @if (sliderIndex===currentViewIndex) {
+        @if (sliderIndex===currentViewIndex()) {
           <div>
             <div class="weekview-allday-table">
-              <div class="weekview-allday-label">{{allDayLabel}}</div>
+              <div class="weekview-allday-label">{{allDayLabel()}}</div>
               <div class="weekview-allday-content-wrapper scroll-content">
                 <table class="table table-fixed weekview-allday-content-table">
                   <tbody>
                     <tr>
-                      @for (day of views[sliderIndex].dates; track day) {
+                      @for (day of view.dates; track $index) {
                         <td class="calendar-cell">
-                          <ng-template [ngTemplateOutlet]="weekviewAllDayEventSectionTemplate"
-                            [ngTemplateOutletContext]="{day:day, eventTemplate:weekviewAllDayEventTemplate}">
+                          <ng-template [ngTemplateOutlet]="weekviewAllDayEventSectionTemplate()"
+                            [ngTemplateOutletContext]="{day:day, eventTemplate:weekviewAllDayEventTemplate()}">
                           </ng-template>
                         </td>
                       }
@@ -37,22 +38,22 @@
                 </table>
               </div>
             </div>
-            <init-position-scroll class="weekview-normal-event-container" [initPosition]="initScrollPosition"
-              [emitEvent]="preserveScrollPosition" (onScroll)="setScrollPosition($event)">
+            <init-position-scroll class="weekview-normal-event-container" [initPosition]="initScrollPosition()"
+              [emitEvent]="preserveScrollPosition()" (onScroll)="setScrollPosition($event)">
               <table class="table table-bordered table-fixed weekview-normal-event-table">
                 <tbody>
-                  @for (row of views[sliderIndex].rows; track row; let i = $index) {
+                  @for (row of view.rows; track $index; let i = $index) {
                     <tr>
                       <td class="calendar-hour-column text-center">
-                        {{hourColumnLabels[i]}}
+                        {{hourColumnLabels()[i]}}
                       </td>
-                      @for (tm of row; track tm) {
+                      @for (tm of row; track $index) {
                         <td class="calendar-cell" tappable
                           (click)="select(tm.time, tm.events)">
                           @if (tm.events) {
                             <div [ngClass]="{'calendar-event-wrap': tm.events}">
-                              <ng-template [ngTemplateOutlet]="weekviewNormalEventSectionTemplate"
-                                [ngTemplateOutletContext]="{tm:tm, hourParts: hourParts, eventTemplate:weekviewNormalEventTemplate}">
+                              <ng-template [ngTemplateOutlet]="weekviewNormalEventSectionTemplate()"
+                                [ngTemplateOutletContext]="{tm:tm, hourParts: hourParts(), eventTemplate:weekviewNormalEventTemplate()}">
                               </ng-template>
                             </div>
                           }
@@ -64,18 +65,17 @@
               </table>
             </init-position-scroll>
           </div>
-        }
-        @if (sliderIndex!==currentViewIndex) {
+        } @else {
           <div>
             <div class="weekview-allday-table">
-              <div class="weekview-allday-label">{{allDayLabel}}</div>
+              <div class="weekview-allday-label">{{allDayLabel()}}</div>
               <div class="weekview-allday-content-wrapper scroll-content">
                 <table class="table table-fixed weekview-allday-content-table">
                   <tbody>
                     <tr>
-                      @for (day of views[sliderIndex].dates; track day) {
+                      @for (day of view.dates; track $index) {
                         <td class="calendar-cell">
-                          <ng-template [ngTemplateOutlet]="weekviewInactiveAllDayEventSectionTemplate"
+                          <ng-template [ngTemplateOutlet]="weekviewInactiveAllDayEventSectionTemplate()"
                             [ngTemplateOutletContext]="{day:day}">
                           </ng-template>
                         </td>
@@ -85,20 +85,20 @@
                 </table>
               </div>
             </div>
-            <init-position-scroll class="weekview-normal-event-container" [initPosition]="initScrollPosition">
+            <init-position-scroll class="weekview-normal-event-container" [initPosition]="initScrollPosition()">
               <table class="table table-bordered table-fixed weekview-normal-event-table">
                 <tbody>
-                  @for (row of views[sliderIndex].rows; track row; let i = $index) {
+                  @for (row of view.rows; track $index; let i = $index) {
                     <tr>
                       <td class="calendar-hour-column text-center">
-                        {{hourColumnLabels[i]}}
+                        {{hourColumnLabels()[i]}}
                       </td>
-                      @for (tm of row; track tm) {
+                      @for (tm of row; track $index) {
                         <td class="calendar-cell">
                           @if (tm.events) {
                             <div [ngClass]="{'calendar-event-wrap': tm.events}">
-                              <ng-template [ngTemplateOutlet]="weekviewInactiveNormalEventSectionTemplate"
-                                [ngTemplateOutletContext]="{tm:tm, hourParts: hourParts}">
+                              <ng-template [ngTemplateOutlet]="weekviewInactiveNormalEventSectionTemplate()"
+                                [ngTemplateOutletContext]="{tm:tm, hourParts: hourParts()}">
                               </ng-template>
                             </div>
                           }

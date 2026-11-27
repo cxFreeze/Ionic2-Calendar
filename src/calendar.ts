@@ -1,16 +1,51 @@
-import { Component, EventEmitter, Input, OnInit, Output, TemplateRef, Inject, LOCALE_ID, NgZone, ChangeDetectionStrategy, OnDestroy } from '@angular/core';
-import { Subscription } from 'rxjs';
-import { CalendarService } from './calendar.service';
-import SwiperCore from 'swiper';
+import {
+    ChangeDetectionStrategy,
+    Component,
+    LOCALE_ID,
+    OnInit,
+    TemplateRef,
+    booleanAttribute,
+    computed,
+    effect,
+    inject,
+    input,
+    model,
+    numberAttribute,
+    output,
+    untracked,
+    viewChild
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DatePipe, NgClass, NgStyle, NgTemplateOutlet } from '@angular/common';
 import { IonicSlides, IonItem, IonList } from '@ionic/angular';
+import SwiperCore from 'swiper';
+import { SwiperOptions } from 'swiper/types';
+
+import { CalendarService } from './calendar.service';
 import { MonthViewComponent } from './monthview';
 import { WeekViewComponent } from './weekview';
 import { DayViewComponent } from './dayview';
-import { IEvent, CalendarMode, QueryMode, Step, IMonthViewDisplayEventTemplateContext, IMonthViewEventDetailTemplateContext, IDisplayWeekViewHeader, IDisplayAllDayEvent, IDisplayEvent, IWeekViewAllDayEventSectionTemplateContext, IDayViewAllDayEventSectionTemplateContext, IWeekViewNormalEventSectionTemplateContext, IDayViewNormalEventSectionTemplateContext, IDateFormatter, IRange, ITimeSelected } from './calendar.interface';
+import {
+    CalendarMode,
+    IDateFormatter,
+    IDayViewAllDayEventSectionTemplateContext,
+    IDayViewCategoryItemTemplateContext,
+    IDayViewNormalEventSectionTemplateContext,
+    IDisplayAllDayEvent,
+    IDisplayEvent,
+    IDisplayWeekViewHeader,
+    IEvent,
+    IMonthViewDisplayEventTemplateContext,
+    IMonthViewEventDetailTemplateContext,
+    IRange,
+    ITimeSelected,
+    IWeekViewAllDayEventSectionTemplateContext,
+    IWeekViewNormalEventSectionTemplateContext,
+    QueryMode,
+    Step
+} from './calendar.interface';
 
 SwiperCore.use([IonicSlides]);
-
 
 @Component({
     selector: 'calendar',
@@ -20,153 +55,167 @@ SwiperCore.use([IonicSlides]);
     providers: [CalendarService],
     changeDetection: ChangeDetectionStrategy.Eager
 })
-export class CalendarComponent implements OnInit, OnDestroy {
-    @Input()
-    get currentDate():Date {
-        return this._currentDate;
-    }
+export class CalendarComponent implements OnInit {
+    private readonly calendarService = inject(CalendarService);
+    private readonly appLocale = inject(LOCALE_ID);
 
-    set currentDate(val:Date) {
-        if (!val) {
-            val = new Date();
-        }
+    /**
+     * Date the calendar shows. Setting it moves the calendar to that date; navigating inside the
+     * calendar updates it, so it also supports two-way binding: `[(currentDate)]="date"`.
+     */
+    readonly currentDate = model<Date | null | undefined>();
 
-        this._currentDate = val;
-        this.calendarService.setCurrentDate(val, true);
-        this.onCurrentDateChanged.emit(this._currentDate);
-    }
+    readonly eventSource = input<IEvent[]>([]);
+    readonly calendarMode = input<CalendarMode>('month');
+    readonly formatDay = input('d');
+    readonly formatDayHeader = input('EEE');
+    readonly formatDayTitle = input('MMMM dd, yyyy');
+    readonly formatWeekTitle = input('MMMM yyyy, \'Week\' w');
+    readonly formatMonthTitle = input('MMMM yyyy');
+    readonly formatWeekViewDayHeader = input('EEE d');
+    readonly formatHourColumn = input('ha');
+    readonly showEventDetail = input(true, { transform: booleanAttribute });
+    readonly startingDayMonth = input(0, { transform: numberAttribute });
+    readonly startingDayWeek = input(0, { transform: numberAttribute });
+    readonly allDayLabel = input('all day');
+    readonly noEventsLabel = input('No Events');
+    readonly queryMode = input<QueryMode>('local');
+    readonly step = input<Step>(Step.Hour);
+    readonly timeInterval = input(60, { transform: numberAttribute });
+    readonly autoSelect = input(true, { transform: booleanAttribute });
+    readonly markDisabled = input<(date: Date) => boolean>();
+    readonly monthviewDisplayEventTemplate = input<TemplateRef<IMonthViewDisplayEventTemplateContext>>();
+    readonly monthviewInactiveDisplayEventTemplate = input<TemplateRef<IMonthViewDisplayEventTemplateContext>>();
+    readonly monthviewEventDetailTemplate = input<TemplateRef<IMonthViewEventDetailTemplateContext>>();
+    readonly weekviewHeaderTemplate = input<TemplateRef<IDisplayWeekViewHeader>>();
+    readonly weekviewAllDayEventTemplate = input<TemplateRef<IDisplayAllDayEvent>>();
+    readonly weekviewNormalEventTemplate = input<TemplateRef<IDisplayEvent>>();
+    readonly dayviewCategoryItemTemplate = input<TemplateRef<IDayViewCategoryItemTemplateContext>>();
+    readonly dayviewAllDayEventTemplate = input<TemplateRef<IDisplayAllDayEvent>>();
+    readonly dayviewNormalEventTemplate = input<TemplateRef<IDisplayEvent>>();
+    readonly weekviewAllDayEventSectionTemplate = input<TemplateRef<IWeekViewAllDayEventSectionTemplateContext>>();
+    readonly weekviewNormalEventSectionTemplate = input<TemplateRef<IWeekViewNormalEventSectionTemplateContext>>();
+    readonly dayviewAllDayEventSectionTemplate = input<TemplateRef<IDayViewAllDayEventSectionTemplateContext>>();
+    readonly dayviewNormalEventSectionTemplate = input<TemplateRef<IDayViewNormalEventSectionTemplateContext>>();
+    readonly weekviewInactiveAllDayEventSectionTemplate = input<TemplateRef<IWeekViewAllDayEventSectionTemplateContext>>();
+    readonly weekviewInactiveNormalEventSectionTemplate = input<TemplateRef<IWeekViewNormalEventSectionTemplateContext>>();
+    readonly dayviewInactiveAllDayEventSectionTemplate = input<TemplateRef<IDayViewAllDayEventSectionTemplateContext>>();
+    readonly dayviewInactiveNormalEventSectionTemplate = input<TemplateRef<IDayViewNormalEventSectionTemplateContext>>();
+    readonly dateFormatter = input<IDateFormatter>();
+    readonly dir = input('');
+    readonly scrollToHour = input(0, { transform: numberAttribute });
+    readonly preserveScrollPosition = input(false, { transform: booleanAttribute });
+    readonly lockSwipeToPrev = input(false, { transform: booleanAttribute });
+    readonly lockSwipeToNext = input(false, { transform: booleanAttribute });
+    readonly lockSwipes = input(false, { transform: booleanAttribute });
+    /** Locale used by the default date formats; the application's `LOCALE_ID` when empty. */
+    readonly locale = input('');
+    readonly startHour = input(0, { transform: numberAttribute });
+    readonly endHour = input(24, { transform: numberAttribute });
+    readonly sliderOptions = input<SwiperOptions>();
+    readonly dayviewCategorySource = input<Set<string>>();
+    readonly dayviewShowCategoryView = input(false, { transform: booleanAttribute });
 
-    @Input() eventSource:IEvent[] = [];
-    @Input() calendarMode:CalendarMode = 'month';
-    @Input() formatDay = 'd';
-    @Input() formatDayHeader = 'EEE';
-    @Input() formatDayTitle = 'MMMM dd, yyyy';
-    @Input() formatWeekTitle = 'MMMM yyyy, \'Week\' w';
-    @Input() formatMonthTitle = 'MMMM yyyy';
-    @Input() formatWeekViewDayHeader = 'EEE d';
-    @Input() formatHourColumn = 'ha';
-    @Input() showEventDetail = true;
-    @Input() startingDayMonth = 0;
-    @Input() startingDayWeek = 0;
-    @Input() allDayLabel = 'all day';
-    @Input() noEventsLabel = 'No Events';
-    @Input() queryMode:QueryMode = 'local';
-    @Input() step:Step = Step.Hour;
-    @Input() timeInterval = 60;
-    @Input() autoSelect = true;
-    @Input() markDisabled?:(date:Date) => boolean;
-    @Input() monthviewDisplayEventTemplate?:TemplateRef<IMonthViewDisplayEventTemplateContext>;
-    @Input() monthviewInactiveDisplayEventTemplate?:TemplateRef<IMonthViewDisplayEventTemplateContext>;
-    @Input() monthviewEventDetailTemplate?:TemplateRef<IMonthViewEventDetailTemplateContext>;
-    @Input() weekviewHeaderTemplate?:TemplateRef<IDisplayWeekViewHeader>;
-    @Input() weekviewAllDayEventTemplate?:TemplateRef<IDisplayAllDayEvent>;
-    @Input() weekviewNormalEventTemplate?:TemplateRef<IDisplayEvent>;
-    @Input() dayviewCategoryItemTemplate?: TemplateRef<string>;
-    @Input() dayviewAllDayEventTemplate?:TemplateRef<IDisplayAllDayEvent>;
-    @Input() dayviewNormalEventTemplate?:TemplateRef<IDisplayEvent>;
-    @Input() weekviewAllDayEventSectionTemplate?:TemplateRef<IWeekViewAllDayEventSectionTemplateContext>;
-    @Input() weekviewNormalEventSectionTemplate?:TemplateRef<IWeekViewNormalEventSectionTemplateContext>;
-    @Input() dayviewAllDayEventSectionTemplate?:TemplateRef<IDayViewAllDayEventSectionTemplateContext>;
-    @Input() dayviewNormalEventSectionTemplate?:TemplateRef<IDayViewNormalEventSectionTemplateContext>;
-    @Input() weekviewInactiveAllDayEventSectionTemplate?:TemplateRef<IWeekViewAllDayEventSectionTemplateContext>;
-    @Input() weekviewInactiveNormalEventSectionTemplate?:TemplateRef<IWeekViewNormalEventSectionTemplateContext>;
-    @Input() dayviewInactiveAllDayEventSectionTemplate?:TemplateRef<IDayViewAllDayEventSectionTemplateContext>;
-    @Input() dayviewInactiveNormalEventSectionTemplate?:TemplateRef<IDayViewNormalEventSectionTemplateContext>;
-    @Input() dateFormatter?:IDateFormatter;
-    @Input() dir = "";
-    @Input() scrollToHour = 0;
-    @Input() preserveScrollPosition = false;
-    @Input() lockSwipeToPrev = false;
-    @Input() lockSwipeToNext = false;
-    @Input() lockSwipes = false;
-    @Input() locale = "";
-    @Input() startHour = 0;
-    @Input() endHour = 24;
-    @Input() sliderOptions:any;
-    @Input() dayviewCategorySource?:Set<string>;
-    @Input() dayviewShowCategoryView = false;
+    readonly onCurrentDateChanged = output<Date>();
+    readonly onRangeChanged = output<IRange>();
+    readonly onEventSelected = output<IEvent>();
+    readonly onTimeSelected = output<ITimeSelected>();
+    readonly onDayHeaderSelected = output<ITimeSelected>();
+    readonly onTitleChanged = output<string>();
 
-    @Output() onCurrentDateChanged = new EventEmitter<Date>();
-    @Output() onRangeChanged = new EventEmitter<IRange>();
-    @Output() onEventSelected = new EventEmitter<IEvent>();
-    @Output() onTimeSelected = new EventEmitter<ITimeSelected>();
-    @Output() onDayHeaderSelected = new EventEmitter<ITimeSelected>();
-    @Output() onTitleChanged = new EventEmitter<string>(true);
+    protected readonly effectiveLocale = computed(() => this.locale() || this.appLocale);
 
-    private _currentDate:Date =  new Date();
-    public hourParts = 1;
-    public hourSegments = 1;
-    private currentDateChangedFromChildrenSubscription?:Subscription;
+    /** Rows per hour in the week and day views. */
+    readonly hourSegments = computed(() => 60 / this.timeInterval());
 
-    constructor(private calendarService:CalendarService, @Inject(LOCALE_ID) private appLocale:string, private ngZone: NgZone) {
-        this.locale = appLocale;
-    }
+    /** Sub-parts of a row used to position events in the week and day views. */
+    readonly hourParts = computed(() => {
+        const hourParts = 60 / this.step(),
+            hourSegments = this.hourSegments();
+        return hourParts <= hourSegments ? 1 : hourParts / hourSegments;
+    });
 
-    ngOnInit() {
-        if (this.autoSelect) {
-            if (this.autoSelect.toString() === 'false') {
-                this.autoSelect = false;
-            } else {
-                this.autoSelect = true;
-            }
-        }
-        this.hourSegments = 60 / this.timeInterval;
-        this.hourParts = 60 / this.step;
-        if(this.hourParts <= this.hourSegments) {
-            this.hourParts = 1;
-        } else {
-            this.hourParts = this.hourParts / this.hourSegments;
-        }
-        this.startHour = parseInt(this.startHour.toString());
-        this.endHour = parseInt(this.endHour.toString());
-        this.calendarService.queryMode = this.queryMode;
+    private readonly monthView = viewChild(MonthViewComponent);
+    private readonly weekView = viewChild(WeekViewComponent);
+    private readonly dayView = viewChild(DayViewComponent);
+    private readonly activeView = computed(() => this.monthView() ?? this.weekView() ?? this.dayView());
 
-        this.currentDateChangedFromChildrenSubscription = this.calendarService.currentDateChangedFromChildren$.subscribe(currentDate => {
-            this._currentDate = currentDate;
-            this.onCurrentDateChanged.emit(currentDate);
+    /** Last `currentDate` value handled, to tell a date pushed by the consumer from our own updates. */
+    private handledDate: Date | null | undefined;
+    private dateInitialized = false;
+
+    constructor() {
+        effect(() => {
+            const date = this.currentDate();
+            untracked(() => this.applyCurrentDate(date));
+        });
+
+        this.calendarService.currentDateChangedFromViews$.pipe(takeUntilDestroyed()).subscribe(date => {
+            this.handledDate = date;
+            this.currentDate.set(date);
+            this.onCurrentDateChanged.emit(date);
         });
     }
 
-    ngOnDestroy() {
-        if (this.currentDateChangedFromChildrenSubscription) {
-            this.currentDateChangedFromChildrenSubscription.unsubscribe();
-            this.currentDateChangedFromChildrenSubscription = undefined;
-        }
+    ngOnInit() {
+        // Inputs are set at this point: the views, created next, start on the consumer's date.
+        this.applyCurrentDate(this.currentDate());
     }
 
-    rangeChanged(range:IRange) {
+    /** Moves the calendar to a date pushed by the consumer (no-op for a value already handled). */
+    private applyCurrentDate(value: Date | null | undefined) {
+        const initial = !this.dateInitialized;
+        if (!initial && value === this.handledDate) {
+            return;
+        }
+        this.dateInitialized = true;
+        this.handledDate = value;
+        if (!value && initial) {
+            // Not bound: the calendar starts on today, without notifying the consumer.
+            return;
+        }
+        const date = value ?? new Date();
+        this.calendarService.setCurrentDate(date, true);
+        this.onCurrentDateChanged.emit(date);
+    }
+
+    rangeChanged(range: IRange) {
         this.onRangeChanged.emit(range);
     }
 
-    eventSelected(event:IEvent) {
+    eventSelected(event: IEvent) {
         this.onEventSelected.emit(event);
     }
 
-    timeSelected(timeSelected:ITimeSelected) {
+    timeSelected(timeSelected: ITimeSelected) {
         this.onTimeSelected.emit(timeSelected);
     }
 
-    daySelected(daySelected:ITimeSelected) {
+    daySelected(daySelected: ITimeSelected) {
         this.onDayHeaderSelected.emit(daySelected);
     }
 
-    titleChanged(title:string) {
-        this.onTitleChanged.emit(title);
+    titleChanged(title: string) {
+        // Views compute their title while being rendered: deliver it once rendering is over, so a
+        // consumer can display it without an ExpressionChangedAfterItHasBeenChecked error.
+        queueMicrotask(() => this.onTitleChanged.emit(title));
     }
 
+    /** Reloads the events after the consumer mutated `eventSource` in place. */
     loadEvents() {
-        this.calendarService.loadEvents();
+        this.activeView()?.loadEvents();
     }
 
     slideNext() {
-        this.calendarService.slide(1);
+        this.activeView()?.slide(1);
     }
 
     slidePrev() {
-        this.calendarService.slide(-1);
+        this.activeView()?.slide(-1);
     }
 
+    /** Recomputes the slider layout, e.g. after the calendar container was resized. */
     update() {
-        this.calendarService.update();
+        this.activeView()?.update();
     }
 }

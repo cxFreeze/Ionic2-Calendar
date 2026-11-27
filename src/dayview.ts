@@ -1,29 +1,25 @@
 import { DatePipe, NgClass, NgStyle, NgTemplateOutlet } from '@angular/common';
 import {
-  AfterViewInit,
-  Component,
-  ElementRef,
-  EventEmitter,
-  HostBinding,
-  Input,
-  NgZone,
-  OnChanges,
-  OnDestroy,
-  OnInit,
-  Output,
-  SimpleChanges,
-  TemplateRef,
-  ViewChild,
-  ViewEncapsulation,
-  ChangeDetectionStrategy
+    AfterViewInit,
+    ChangeDetectionStrategy,
+    Component,
+    DestroyRef,
+    ElementRef,
+    OnInit,
+    TemplateRef,
+    ViewEncapsulation,
+    computed,
+    effect,
+    inject,
+    input,
+    output,
+    signal,
+    viewChild
 } from '@angular/core';
-import { Subscription } from 'rxjs';
 import { Swiper } from 'swiper';
 import { SwiperOptions } from 'swiper/types';
 
-import {
-    CalendarMode,
-    ICalendarComponent,
+import type {
     IDateFormatter,
     IDayView,
     IDayViewAllDayEventSectionTemplateContext,
@@ -34,10 +30,195 @@ import {
     IDisplayEvent,
     IEvent,
     IRange,
-    ITimeSelected
+    ITimeSelected,
+    QueryMode
 } from './calendar.interface';
 import { CalendarService } from './calendar.service';
+import {
+    ONE_HOUR,
+    SLIDE_COUNT,
+    buildAdjacentViews,
+    compareEventByStartOffset,
+    getAdjacentCalendarDate,
+    onChanges,
+    placeEvents,
+    replaceAt,
+    toMidnightRange
+} from './calendar.utils';
 import { initPositionScrollComponent } from './init-position-scroll';
+import type { TimeGridOptions } from './weekview';
+
+/** The day containing `currentDate`, from noon to noon (noon: no DST problem). */
+export function getDayRange(currentDate: Date): IRange {
+    const year = currentDate.getFullYear(),
+        month = currentDate.getMonth(),
+        date = currentDate.getDate();
+    return {
+        startTime: new Date(year, month, date, 12, 0, 0),
+        endTime: new Date(year, month, date + 1, 12, 0, 0)
+    };
+}
+
+function createDateObjects(startTime: Date, startHour: number, endHour: number, timeInterval: number): IDayViewRow[] {
+    const rows: IDayViewRow[] = [],
+        currentDate = startTime.getDate();
+    let hourStep: number,
+        minStep: number;
+
+    if (timeInterval < 1) {
+        hourStep = Math.floor(1 / timeInterval);
+        minStep = 60;
+    } else {
+        hourStep = 1;
+        minStep = Math.floor(60 / timeInterval);
+    }
+
+    for (let hour = startHour; hour < endHour; hour += hourStep) {
+        for (let interval = 0; interval < 60; interval += minStep) {
+            const time = new Date(startTime.getTime());
+            time.setHours(hour, interval);
+            time.setDate(currentDate);
+            rows.push({ time, events: [], eventsGroupByCategory: new Map() });
+        }
+    }
+    return rows;
+}
+
+/**
+ * A copy of `view` holding the events of `eventSource` that overlap `range`: all-day events in
+ * their section, timed events in the hour cell where they start, with their column and width.
+ * When `categories` is given, timed and all-day events are also grouped by category.
+ */
+export function fillDayView(view: IDayView, eventSource: readonly IEvent[] | undefined, range: IRange,
+                            options: TimeGridOptions, categories?: ReadonlySet<string>): IDayView {
+    const { startHour, endHour, hourSegments, hourParts, rtl } = options,
+        hourRange = (endHour - startHour) * hourSegments,
+        rows: IDayViewRow[] = view.rows.map(row => ({ ...row, events: [], eventsGroupByCategory: undefined })),
+        allDayEvents: IDisplayAllDayEvent[] = [],
+        startTime = range.startTime,
+        endTime = range.endTime,
+        utcStartTime = Date.UTC(startTime.getFullYear(), startTime.getMonth(), startTime.getDate()),
+        utcEndTime = Date.UTC(endTime.getFullYear(), endTime.getMonth(), endTime.getDate()),
+        eps = 0.016,
+        rangeStartRowIndex = startHour * hourSegments,
+        rangeEndRowIndex = endHour * hourSegments;
+    let normalEventInRange = false;
+
+    for (const event of eventSource ?? []) {
+        const eventStartTime = event.startTime,
+            eventEndTime = event.endTime;
+        let eventUTCStartTime: number,
+            eventUTCEndTime: number;
+
+        if (event.allDay) {
+            eventUTCStartTime = eventStartTime.getTime();
+            eventUTCEndTime = eventEndTime.getTime();
+        } else {
+            eventUTCStartTime = Date.UTC(eventStartTime.getFullYear(), eventStartTime.getMonth(), eventStartTime.getDate());
+            eventUTCEndTime = Date.UTC(eventEndTime.getFullYear(), eventEndTime.getMonth(), eventEndTime.getDate() + 1);
+        }
+
+        if (eventUTCEndTime <= utcStartTime || eventUTCStartTime >= utcEndTime || eventStartTime >= eventEndTime) {
+            continue;
+        }
+
+        if (event.allDay) {
+            allDayEvents.push({ event });
+            continue;
+        }
+
+        normalEventInRange = true;
+
+        const timeDifferenceStart = eventUTCStartTime < utcStartTime ? 0 :
+                (eventStartTime.getHours() + eventStartTime.getMinutes() / 60) * hourSegments,
+            timeDifferenceEnd = eventUTCEndTime > utcEndTime ? (utcEndTime - utcStartTime) / ONE_HOUR * hourSegments :
+                (eventEndTime.getHours() + eventEndTime.getMinutes() / 60) * hourSegments;
+
+        let startIndex = Math.floor(timeDifferenceStart),
+            endIndex = Math.ceil(timeDifferenceEnd - eps),
+            startOffset = 0,
+            endOffset = 0;
+        if (hourParts !== 1) {
+            if (startIndex >= rangeStartRowIndex) {
+                startOffset = Math.floor((timeDifferenceStart - startIndex) * hourParts);
+            }
+            if (endIndex <= rangeEndRowIndex) {
+                endOffset = Math.floor((endIndex - timeDifferenceEnd) * hourParts);
+            }
+        }
+
+        if (startIndex < rangeStartRowIndex) {
+            startIndex = 0;
+        } else {
+            startIndex -= rangeStartRowIndex;
+        }
+        if (endIndex > rangeEndRowIndex) {
+            endIndex = rangeEndRowIndex;
+        }
+        endIndex -= rangeStartRowIndex;
+
+        if (startIndex < endIndex) {
+            const displayEvent: IDisplayEvent = { event, startIndex, endIndex, startOffset, endOffset, position: 0 };
+            const row = rows[startIndex];
+            row.events.push(displayEvent);
+
+            if (categories && event.category) {
+                const groupedEvents = row.eventsGroupByCategory ??= new Map<string, IDisplayEvent[]>();
+                const categoryEvents = groupedEvents.get(event.category);
+                if (categoryEvents) {
+                    categoryEvents.push(displayEvent);
+                } else {
+                    groupedEvents.set(event.category, [displayEvent]);
+                }
+            }
+        }
+    }
+
+    if (normalEventInRange) {
+        if (categories) {
+            for (const category of categories) {
+                let displayEvents: IDisplayEvent[] = [];
+                for (let hour = 0; hour < hourRange; hour += 1) {
+                    const groupedEvents = rows[hour].eventsGroupByCategory?.get(category);
+                    if (groupedEvents) {
+                        groupedEvents.sort(compareEventByStartOffset);
+                        displayEvents = displayEvents.concat(groupedEvents);
+                    }
+                }
+                if (displayEvents.length > 0) {
+                    placeEvents(displayEvents, hourRange, hourParts, rtl);
+                }
+            }
+        } else {
+            let orderedEvents: IDisplayEvent[] = [];
+            for (let hour = 0; hour < hourRange; hour += 1) {
+                rows[hour].events.sort(compareEventByStartOffset);
+                orderedEvents = orderedEvents.concat(rows[hour].events);
+            }
+            if (orderedEvents.length > 0) {
+                placeEvents(orderedEvents, hourRange, hourParts, rtl);
+            }
+        }
+    }
+
+    let categorizedAllDayEventsMap = view.categorizedAllDayEventsMap;
+    if (categories) {
+        categorizedAllDayEventsMap = new Map<string, IDisplayAllDayEvent[]>();
+        for (const displayAllDayEvent of allDayEvents) {
+            const category = displayAllDayEvent.event.category;
+            if (category) {
+                const categoryEvents = categorizedAllDayEventsMap.get(category);
+                if (categoryEvents) {
+                    categoryEvents.push(displayAllDayEvent);
+                } else {
+                    categorizedAllDayEventsMap.set(category, [displayAllDayEvent]);
+                }
+            }
+        }
+    }
+
+    return { ...view, rows, allDayEvents, categorizedAllDayEventsMap };
+}
 
 @Component({
     selector: 'dayview',
@@ -45,640 +226,245 @@ import { initPositionScrollComponent } from './init-position-scroll';
     templateUrl: './dayview.html',
     styleUrls: ['./dayview.css'],
     encapsulation: ViewEncapsulation.None,
-    changeDetection: ChangeDetectionStrategy.Eager
+    changeDetection: ChangeDetectionStrategy.Eager,
+    host: { class: 'dayview' }
 })
-export class DayViewComponent implements ICalendarComponent, OnInit, OnChanges, OnDestroy, AfterViewInit {
-    constructor(private calendarService: CalendarService, private elm: ElementRef, private zone: NgZone) {}
+export class DayViewComponent implements OnInit, AfterViewInit {
+    private readonly calendarService = inject(CalendarService);
+    private readonly elm = inject<ElementRef<HTMLElement>>(ElementRef);
+    private readonly swiperElement = viewChild.required<ElementRef<HTMLElement>>('dayViewSwiper');
+    private slider?: Swiper;
 
-    private slider!: Swiper;
-    @ViewChild('dayViewSwiper') swiperElement?: ElementRef;
+    readonly dayviewCategoryItemTemplate = input.required<TemplateRef<IDayViewCategoryItemTemplateContext>>();
+    readonly dayviewAllDayEventTemplate = input.required<TemplateRef<IDisplayAllDayEvent>>();
+    readonly dayviewNormalEventTemplate = input.required<TemplateRef<IDisplayEvent>>();
+    readonly dayviewAllDayEventSectionTemplate = input.required<TemplateRef<IDayViewAllDayEventSectionTemplateContext>>();
+    readonly dayviewNormalEventSectionTemplate = input.required<TemplateRef<IDayViewNormalEventSectionTemplateContext>>();
+    readonly dayviewInactiveAllDayEventSectionTemplate = input.required<TemplateRef<IDayViewAllDayEventSectionTemplateContext>>();
+    readonly dayviewInactiveNormalEventSectionTemplate = input.required<TemplateRef<IDayViewNormalEventSectionTemplateContext>>();
 
-    @HostBinding('class.dayview') class = true;
+    readonly formatHourColumn = input<string>();
+    readonly formatDayTitle = input<string>();
+    readonly allDayLabel = input<string>();
+    readonly hourParts = input.required<number>();
+    readonly eventSource = input<IEvent[]>();
+    readonly queryMode = input<QueryMode>('local');
+    readonly markDisabled = input<(date: Date) => boolean>();
+    readonly locale = input.required<string>();
+    readonly dateFormatter = input<IDateFormatter>();
+    readonly dir = input('');
+    readonly scrollToHour = input(0);
+    readonly preserveScrollPosition = input(false);
+    readonly lockSwipeToPrev = input(false);
+    readonly lockSwipeToNext = input(false);
+    readonly lockSwipes = input(false);
+    readonly startHour = input.required<number>();
+    readonly endHour = input.required<number>();
+    readonly sliderOptions = input<SwiperOptions>();
+    readonly hourSegments = input.required<number>();
+    readonly dayviewCategorySource = input<Set<string>>();
+    readonly dayviewShowCategoryView = input(false);
 
-    @Input() dayviewCategoryItemTemplate!: TemplateRef<IDayViewCategoryItemTemplateContext>;
-    @Input() dayviewAllDayEventTemplate!: TemplateRef<IDisplayAllDayEvent>;
-    @Input() dayviewNormalEventTemplate!: TemplateRef<IDisplayEvent>;
-    @Input() dayviewAllDayEventSectionTemplate!: TemplateRef<IDayViewAllDayEventSectionTemplateContext>;
-    @Input() dayviewNormalEventSectionTemplate!: TemplateRef<IDayViewNormalEventSectionTemplateContext>;
-    @Input() dayviewInactiveAllDayEventSectionTemplate!: TemplateRef<IDayViewAllDayEventSectionTemplateContext>;
-    @Input() dayviewInactiveNormalEventSectionTemplate!: TemplateRef<IDayViewNormalEventSectionTemplateContext>;
+    readonly onRangeChanged = output<IRange>();
+    readonly onEventSelected = output<IEvent>();
+    readonly onTimeSelected = output<ITimeSelected>();
+    readonly onTitleChanged = output<string>();
 
-    @Input() formatHourColumn?: string;
-    @Input() formatDayTitle?: string;
-    @Input() allDayLabel?: string;
-    @Input() hourParts!: number;
-    @Input() eventSource!: IEvent[];
-    @Input() markDisabled?: (date: Date) => boolean;
-    @Input() locale!: string;
-    @Input() dateFormatter?: IDateFormatter;
-    @Input() dir = '';
-    @Input() scrollToHour = 0;
-    @Input() preserveScrollPosition?: boolean;
-    @Input() lockSwipeToPrev?: boolean = false;
-    @Input() lockSwipeToNext?: boolean = false;
-    @Input() lockSwipes?: boolean = false;
-    @Input() startHour!: number;
-    @Input() endHour!: number;
-    @Input() sliderOptions?: SwiperOptions;
-    @Input() hourSegments!: number;
-    @Input() dayviewCategorySource?: Set<string>;
-    @Input() dayviewShowCategoryView?: boolean;
+    readonly sliderIndexList = [0, 1, 2];
+    /** The three slides of the Swiper loop; `views()[currentViewIndex()]` is the one displayed. */
+    readonly views = signal<IDayView[]>([]);
+    readonly currentViewIndex = signal(0);
+    readonly initScrollPosition = signal<number | undefined>(undefined);
 
-    @Output() onRangeChanged = new EventEmitter<IRange>();
-    @Output() onEventSelected = new EventEmitter<IEvent>();
-    @Output() onTimeSelected = new EventEmitter<ITimeSelected>();
-    @Output() onTitleChanged = new EventEmitter<string>(true);
+    private range!: IRange;
 
-    public readonly sliderIndexList = [0, 1, 2];
-    public views: IDayView[] = [];
-    public currentViewIndex = 0;
-    public direction = 0;
-    public mode: CalendarMode = 'day';
-    public range!: IRange;
-
-    private inited = false;
-    private callbackOnInit = true;
-    private currentDateChangedFromParentSubscription?: Subscription;
-    private eventSourceChangedSubscription?: Subscription;
-    private slideChangedSubscription?: Subscription;
-    private slideUpdatedSubscription?: Subscription;
-
-    public hourColumnLabels!: string[];
-    public initScrollPosition!: number;
-    private formatTitle!: (date: Date) => string;
-    private formatHourColumnLabel!: (date: Date) => string;
-    private hourRange!: number;
-
-    static createDateObjects(startTime: Date, startHour: number, endHour: number, timeInterval: number): IDayViewRow[] {
-        const rows: IDayViewRow[] = [],
-            currentHour = 0,
-            currentDate = startTime.getDate();
-        let time: Date, hourStep, minStep;
-
-        if (timeInterval < 1) {
-            hourStep = Math.floor(1 / timeInterval);
-            minStep = 60;
-        } else {
-            hourStep = 1;
-            minStep = Math.floor(60 / timeInterval);
+    private readonly formatTitle = computed(() => {
+        const custom = this.dateFormatter()?.formatDayViewTitle;
+        if (custom) {
+            return custom;
         }
+        const datePipe = new DatePipe(this.locale()),
+            format = this.formatDayTitle();
+        return (date: Date) => datePipe.transform(date, format) || '';
+    });
 
-        for (let hour = startHour; hour < endHour; hour += hourStep) {
-            for (let interval = 0; interval < 60; interval += minStep) {
-                time = new Date(startTime.getTime());
-                time.setHours(currentHour + hour, interval);
-                time.setDate(currentDate);
-                rows.push({
-                    time,
-                    events: [],
-                    eventsGroupByCategory: new Map()
-                });
+    private readonly formatHourColumnLabel = computed(() => {
+        const custom = this.dateFormatter()?.formatDayViewHourColumn;
+        if (custom) {
+            return custom;
+        }
+        const datePipe = new DatePipe(this.locale()),
+            format = this.formatHourColumn();
+        return (date: Date) => datePipe.transform(date, format) || '';
+    });
+
+    readonly hourColumnLabels = computed(() => {
+        const rows = this.views()[0]?.rows ?? [],
+            startHour = this.startHour(),
+            format = this.formatHourColumnLabel();
+        return rows.map((row, hour) => {
+            // handle edge case for DST
+            if (hour === 0 && row.time.getHours() !== startHour) {
+                const shifted = new Date(row.time);
+                shifted.setDate(shifted.getDate() + 1);
+                shifted.setHours(startHour);
+                return format(shifted);
             }
-        }
-        return rows;
-    }
-
-    private static compareEventByStartOffset(eventA: IDisplayEvent, eventB: IDisplayEvent) {
-        return eventA.startOffset - eventB.startOffset;
-    }
-
-    private static calculateWidth(orderedEvents: IDisplayEvent[], size: number, hourParts: number) {
-        const totalSize = size * hourParts,
-            cells: { calculated: boolean; events: IDisplayEvent[] }[] = new Array(totalSize);
-
-        // sort by position in descending order, the right most columns should be calculated first
-        orderedEvents.sort((eventA, eventB) => {
-            return eventB.position - eventA.position;
+            return format(row.time);
         });
-        for (let i = 0; i < totalSize; i += 1) {
-            cells[i] = {
-                calculated: false,
-                events: []
-            };
-        }
-        const len = orderedEvents.length;
-        for (let i = 0; i < len; i += 1) {
-            const event = orderedEvents[i];
-            let index = event.startIndex * hourParts + event.startOffset;
-            while (index < event.endIndex * hourParts - event.endOffset) {
-                cells[index].events.push(event);
-                index += 1;
-            }
-        }
+    });
 
-        let i = 0;
-        while (i < len) {
-            let event: IDisplayEvent | undefined = orderedEvents[i];
-            if (!event.overlapNumber) {
-                const overlapNumber = event.position + 1;
-                event.overlapNumber = overlapNumber;
-                const eventQueue = [event];
-                while ((event = eventQueue.shift())) {
-                    let index = event.startIndex * hourParts + event.startOffset;
-                    while (index < event.endIndex * hourParts - event.endOffset) {
-                        if (!cells[index].calculated) {
-                            cells[index].calculated = true;
-                            if (cells[index].events) {
-                                const eventCountInCell = cells[index].events.length;
-                                for (let j = 0; j < eventCountInCell; j += 1) {
-                                    const currentEventInCell = cells[index].events[j];
-                                    if (!currentEventInCell.overlapNumber) {
-                                        currentEventInCell.overlapNumber = overlapNumber;
-                                        eventQueue.push(currentEventInCell);
-                                    }
-                                }
-                            }
-                        }
-                        index += 1;
-                    }
-                }
+    constructor() {
+        onChanges(() => this.calendarService.parentDate(), () => this.refreshView(0));
+        onChanges(() => [this.startHour(), this.endHour(), this.hourSegments()], () => this.refreshView(0));
+        onChanges(() => this.eventSource(), eventSource => {
+            if (eventSource) {
+                this.onDataLoaded();
             }
-            i += 1;
-        }
+        });
+
+        effect(() => {
+            const allowSlidePrev = !this.lockSwipeToPrev(),
+                allowSlideNext = !this.lockSwipeToNext(),
+                allowTouchMove = !this.lockSwipes();
+            if (this.slider) {
+                this.slider.allowSlidePrev = allowSlidePrev;
+                this.slider.allowSlideNext = allowSlideNext;
+                this.slider.allowTouchMove = allowTouchMove;
+            }
+        });
+
+        inject(DestroyRef).onDestroy(() => this.slider?.destroy(true, false));
     }
 
     ngOnInit() {
-        if (!this.sliderOptions) {
-            this.sliderOptions = {};
-        }
-        this.sliderOptions.loop = true;
-        this.sliderOptions.allowSlidePrev = !this.lockSwipeToPrev;
-        this.sliderOptions.allowSlideNext = !this.lockSwipeToNext;
-        this.sliderOptions.allowTouchMove = !this.lockSwipes;
-
-        this.hourRange = (this.endHour - this.startHour) * this.hourSegments;
-        if (this.dateFormatter && this.dateFormatter.formatDayViewTitle) {
-            this.formatTitle = this.dateFormatter.formatDayViewTitle;
-        } else {
-            const datePipe = new DatePipe(this.locale);
-            this.formatTitle = function (date: Date) {
-                return datePipe.transform(date, this.formatDayTitle) || '';
-            };
-        }
-
-        if (this.dateFormatter && this.dateFormatter.formatDayViewHourColumn) {
-            this.formatHourColumnLabel = this.dateFormatter.formatDayViewHourColumn;
-        } else {
-            const datePipe = new DatePipe(this.locale);
-            this.formatHourColumnLabel = function (date: Date) {
-                return datePipe.transform(date, this.formatHourColumn) || '';
-            };
-        }
-
-        this.refreshView();
-        this.hourColumnLabels = this.getHourColumnLabels();
-
-        this.inited = true;
-
-        this.currentDateChangedFromParentSubscription = this.calendarService.currentDateChangedFromParent$.subscribe(
-            currentDate => {
-                this.refreshView();
-            }
-        );
-
-        this.eventSourceChangedSubscription = this.calendarService.eventSourceChanged$.subscribe(() => {
-            this.onDataLoaded();
-        });
-
-        this.slideChangedSubscription = this.calendarService.slideChanged$.subscribe(direction => {
-            if (direction === 1) {
-                this.slider.slideNext();
-            } else if (direction === -1) {
-                this.slider.slidePrev();
-            }
-        });
-
-        this.slideUpdatedSubscription = this.calendarService.slideUpdated$.subscribe(() => {
-            this.slider.update();
-        });
+        this.refreshView(0);
     }
 
     ngAfterViewInit() {
-        this.slider = new Swiper(this.swiperElement?.nativeElement, this.sliderOptions);
-        const me = this;
-        this.slider.on('slideNextTransitionEnd', function () {
-            me.onSlideChanged(1);
+        this.slider = new Swiper(this.swiperElement().nativeElement, {
+            ...this.sliderOptions(),
+            loop: true,
+            allowSlidePrev: !this.lockSwipeToPrev(),
+            allowSlideNext: !this.lockSwipeToNext(),
+            allowTouchMove: !this.lockSwipes()
         });
+        // The slide index identifies the view: relying on it rather than counting next/prev
+        // transitions keeps the views in sync when Swiper reorders the slides of its loop.
+        this.slider.on('transitionEnd', swiper => this.onSlideChanged(swiper.realIndex));
 
-        this.slider.on('slidePrevTransitionEnd', function () {
-            me.onSlideChanged(-1);
-        });
-
-        if (this.dir === 'rtl') {
+        if (this.dir() === 'rtl') {
             this.slider.changeLanguageDirection('rtl');
         }
 
-        const title = this.getTitle();
-        this.onTitleChanged.emit(title);
-
-        if (this.scrollToHour > 0) {
+        const scrollToHour = this.scrollToHour();
+        if (scrollToHour > 0) {
             const hourColumns = this.elm.nativeElement
                 .querySelector('.dayview-normal-event-container')
-                .querySelectorAll('.calendar-hour-column');
-            const me = this;
+                ?.querySelectorAll<HTMLElement>('.calendar-hour-column');
             setTimeout(() => {
-                me.initScrollPosition = hourColumns[me.scrollToHour - me.startHour].offsetTop;
+                const column = hourColumns?.[scrollToHour - this.startHour()];
+                if (column) {
+                    this.initScrollPosition.set(column.offsetTop);
+                }
             }, 50);
         }
     }
 
-    ngOnChanges(changes: SimpleChanges) {
-        if (!this.inited) {
+    /** Navigation requested by `CalendarComponent.slideNext()` / `slidePrev()`. */
+    slide(direction: number) {
+        if (direction === 1) {
+            this.slider?.slideNext();
+        } else if (direction === -1) {
+            this.slider?.slidePrev();
+        }
+    }
+
+    /** `CalendarComponent.update()`: recompute the Swiper layout (e.g. after a container resize). */
+    update() {
+        this.slider?.update();
+    }
+
+    /** `CalendarComponent.loadEvents()`: the consumer mutated the event source in place. */
+    loadEvents() {
+        this.onDataLoaded();
+    }
+
+    private onSlideChanged(newViewIndex: number) {
+        const currentViewIndex = this.currentViewIndex();
+        if (newViewIndex === currentViewIndex) {
             return;
         }
-        if (
-            (changes['startHour'] || changes['endHour']) &&
-            (!changes['startHour'].isFirstChange() || !changes['endHour'].isFirstChange())
-        ) {
-            this.views = [];
-            this.hourRange = (this.endHour - this.startHour) * this.hourSegments;
-            this.direction = 0;
-            this.refreshView();
-            this.hourColumnLabels = this.getHourColumnLabels();
-        }
-
-        const eventSourceChange = changes['eventSource'];
-        if (eventSourceChange && eventSourceChange.currentValue) {
-            this.onDataLoaded();
-        }
-
-        const lockSwipeToPrev = changes['lockSwipeToPrev'];
-        if (lockSwipeToPrev) {
-            this.slider.allowSlidePrev = !lockSwipeToPrev.currentValue;
-        }
-
-        const lockSwipeToNext = changes['lockSwipeToNext'];
-        if (lockSwipeToPrev) {
-            this.slider.allowSlideNext = !lockSwipeToNext.currentValue;
-        }
-
-        const lockSwipes = changes['lockSwipes'];
-        if (lockSwipes) {
-            this.slider.allowTouchMove = !lockSwipes.currentValue;
-        }
-    }
-
-    ngOnDestroy() {
-        if (this.currentDateChangedFromParentSubscription) {
-            this.currentDateChangedFromParentSubscription.unsubscribe();
-            this.currentDateChangedFromParentSubscription = undefined;
-        }
-
-        if (this.eventSourceChangedSubscription) {
-            this.eventSourceChangedSubscription.unsubscribe();
-            this.eventSourceChangedSubscription = undefined;
-        }
-
-        if (this.slideChangedSubscription) {
-            this.slideChangedSubscription.unsubscribe();
-            this.slideChangedSubscription = undefined;
-        }
-
-        if (this.slideUpdatedSubscription) {
-            this.slideUpdatedSubscription.unsubscribe();
-            this.slideUpdatedSubscription = undefined;
-        }
-    }
-
-    onSlideChanged(direction: number) {
-        this.currentViewIndex = (this.currentViewIndex + direction + 3) % 3;
-        this.move(direction);
-    }
-
-    move(direction: number) {
-        if (direction === 0) {
-            return;
-        }
-
-        this.direction = direction;
-        const adjacentDate = this.calendarService.getAdjacentCalendarDate(this.mode, direction);
+        const direction = newViewIndex === (currentViewIndex + 1) % SLIDE_COUNT ? 1 : -1;
+        this.currentViewIndex.set(newViewIndex);
+        const adjacentDate = getAdjacentCalendarDate(this.calendarService.currentDate(), 'day', direction);
         this.calendarService.setCurrentDate(adjacentDate);
-        this.refreshView();
-        this.direction = 0;
+        this.refreshView(direction);
     }
 
-    private getHourColumnLabels(): string[] {
-        const hourColumnLabels: string[] = [];
-        for (let hour = 0, length = this.views[0].rows.length; hour < length; hour += 1) {
-            // handle edge case for DST
-            if (hour === 0 && this.views[0].rows[hour].time.getHours() !== this.startHour) {
-                const time = new Date(this.views[0].rows[hour].time);
-                time.setDate(time.getDate() + 1);
-                time.setHours(this.startHour);
-                hourColumnLabels.push(this.formatHourColumnLabel(time));
-            } else {
-                hourColumnLabels.push(this.formatHourColumnLabel(this.views[0].rows[hour].time));
-            }
-        }
-        return hourColumnLabels;
-    }
-
-    getViewData(startTime: Date): IDayView {
+    private getViewData(startTime: Date): IDayView {
         return {
-            rows: DayViewComponent.createDateObjects(startTime, this.startHour, this.endHour, this.hourSegments),
+            rows: createDateObjects(startTime, this.startHour(), this.endHour(), this.hourSegments()),
             allDayEvents: [],
             categorizedAllDayEventsMap: new Map<string, IDisplayAllDayEvent[]>()
         };
     }
 
-    getRange(currentDate: Date): IRange {
-        const year = currentDate.getFullYear(),
-            month = currentDate.getMonth(),
-            date = currentDate.getDate(),
-            startTime = new Date(year, month, date, 12, 0, 0),
-            endTime = new Date(year, month, date + 1, 12, 0, 0);
+    private onDataLoaded() {
+        const index = this.currentViewIndex(),
+            categories = this.dayviewShowCategoryView() ? this.dayviewCategorySource() : undefined,
+            view = fillDayView(this.views()[index], this.eventSource(), this.range, {
+                startHour: this.startHour(),
+                endHour: this.endHour(),
+                hourSegments: this.hourSegments(),
+                hourParts: this.hourParts(),
+                rtl: this.dir() === 'rtl'
+            }, categories);
 
-        return {
-            startTime,
-            endTime
-        };
+        this.views.update(views => replaceAt(views, index, view));
     }
 
-    onDataLoaded() {
-        const eventSource = this.eventSource,
-            len = eventSource ? eventSource.length : 0,
-            startTime = this.range.startTime,
-            endTime = this.range.endTime,
-            utcStartTime = Date.UTC(startTime.getFullYear(), startTime.getMonth(), startTime.getDate()),
-            utcEndTime = Date.UTC(endTime.getFullYear(), endTime.getMonth(), endTime.getDate()),
-            currentViewIndex = this.currentViewIndex,
-            rows = this.views[currentViewIndex].rows,
-            allDayEvents: IDisplayAllDayEvent[] = (this.views[currentViewIndex].allDayEvents = []),
-            oneHour = 3600000,
-            eps = 0.016,
-            rangeStartRowIndex = this.startHour * this.hourSegments,
-            rangeEndRowIndex = this.endHour * this.hourSegments;
-        let normalEventInRange = false;
+    /**
+     * Rebuilds the slides around the current date: all of them (`direction` 0) or only the one now
+     * ahead after a swipe. Then emits the title and loads the events of the new range (local mode)
+     * or asks the consumer for them (remote mode).
+     */
+    private refreshView(direction: number) {
+        const currentDate = this.calendarService.currentDate();
 
-        for (let hour = 0; hour < this.hourRange; hour += 1) {
-            rows[hour].events = [];
-            rows[hour].eventsGroupByCategory = undefined;
-        }
+        this.range = getDayRange(currentDate);
+        this.onTitleChanged.emit(this.getTitle());
 
-        for (let i = 0; i < len; i += 1) {
-            const event = eventSource[i];
-            const eventStartTime = event.startTime;
-            const eventEndTime = event.endTime;
-            let eventUTCStartTime: number, eventUTCEndTime: number;
+        this.views.set(buildAdjacentViews(this.views(), this.currentViewIndex(), direction, offset => {
+            const date = offset === 0 ? currentDate : getAdjacentCalendarDate(currentDate, 'day', offset);
+            return this.getViewData(getDayRange(date).startTime);
+        }));
 
-            if (event.allDay) {
-                eventUTCStartTime = eventStartTime.getTime();
-                eventUTCEndTime = eventEndTime.getTime();
-            } else {
-                eventUTCStartTime = Date.UTC(
-                    eventStartTime.getFullYear(),
-                    eventStartTime.getMonth(),
-                    eventStartTime.getDate()
-                );
-                eventUTCEndTime = Date.UTC(
-                    eventEndTime.getFullYear(),
-                    eventEndTime.getMonth(),
-                    eventEndTime.getDate() + 1
-                );
+        if (this.queryMode() === 'local') {
+            if (this.eventSource()) {
+                this.onDataLoaded();
             }
-
-            if (eventUTCEndTime <= utcStartTime || eventUTCStartTime >= utcEndTime || eventStartTime >= eventEndTime) {
-                continue;
-            }
-
-            if (event.allDay) {
-                allDayEvents.push({
-                    event
-                });
-            } else {
-                normalEventInRange = true;
-
-                let timeDifferenceStart: number;
-                if (eventUTCStartTime < utcStartTime) {
-                    timeDifferenceStart = 0;
-                } else {
-                    timeDifferenceStart =
-                        (eventStartTime.getHours() + eventStartTime.getMinutes() / 60) * this.hourSegments;
-                }
-
-                let timeDifferenceEnd: number;
-                if (eventUTCEndTime > utcEndTime) {
-                    timeDifferenceEnd = ((utcEndTime - utcStartTime) / oneHour) * this.hourSegments;
-                } else {
-                    timeDifferenceEnd = (eventEndTime.getHours() + eventEndTime.getMinutes() / 60) * this.hourSegments;
-                }
-
-                let startIndex = Math.floor(timeDifferenceStart);
-                let endIndex = Math.ceil(timeDifferenceEnd - eps);
-                let startOffset = 0;
-                let endOffset = 0;
-                if (this.hourParts !== 1) {
-                    if (startIndex < rangeStartRowIndex) {
-                        startOffset = 0;
-                    } else {
-                        startOffset = Math.floor((timeDifferenceStart - startIndex) * this.hourParts);
-                    }
-                    if (endIndex > rangeEndRowIndex) {
-                        endOffset = 0;
-                    } else {
-                        endOffset = Math.floor((endIndex - timeDifferenceEnd) * this.hourParts);
-                    }
-                }
-
-                if (startIndex < rangeStartRowIndex) {
-                    startIndex = 0;
-                } else {
-                    startIndex -= rangeStartRowIndex;
-                }
-                if (endIndex > rangeEndRowIndex) {
-                    endIndex = rangeEndRowIndex;
-                }
-                endIndex -= rangeStartRowIndex;
-
-                if (startIndex < endIndex) {
-                    const displayEvent: IDisplayEvent = {
-                        event,
-                        startIndex,
-                        endIndex,
-                        startOffset,
-                        endOffset,
-                        position: 0
-                    };
-
-                    let eventSet = rows[startIndex].events;
-                    if (eventSet) {
-                        eventSet.push(displayEvent);
-                    } else {
-                        eventSet = [];
-                        eventSet.push(displayEvent);
-                        rows[startIndex].events = eventSet;
-                    }
-
-                    // setup eventsGroupedByCategory
-                    if (this.dayviewShowCategoryView && this.dayviewCategorySource && event.category) {
-                        let groupedEvents = rows[startIndex].eventsGroupByCategory;
-                        if (groupedEvents) {
-                            if (Array.isArray(groupedEvents.get(event.category))) {
-                                groupedEvents.get(event.category)?.push(displayEvent);
-                            } else {
-                                groupedEvents.set(event.category, [displayEvent]);
-                            }
-                        } else {
-                            groupedEvents = new Map();
-                            groupedEvents.set(event.category, [displayEvent]);
-                            rows[startIndex].eventsGroupByCategory = groupedEvents;
-                        }
-                    }
-                }
-            }
-        }
-
-        if (normalEventInRange) {
-            if (this.dayviewShowCategoryView && this.dayviewCategorySource) {
-                for (const category of this.dayviewCategorySource) {
-                    let displayEvents: IDisplayEvent[] = [];
-
-                    for (let hour = 0; hour < this.hourRange; hour += 1) {
-                        const groupedEvents = rows[hour].eventsGroupByCategory?.get(category);
-                        if (groupedEvents) {
-                            groupedEvents.sort(DayViewComponent.compareEventByStartOffset);
-                            displayEvents = displayEvents.concat(groupedEvents);
-                        }
-                    }
-
-                    if (displayEvents.length > 0) {
-                        this.placeEvents(displayEvents);
-                    }
-                }
-            } else {
-                let orderedEvents: IDisplayEvent[] = [];
-                for (let hour = 0; hour < this.hourRange; hour += 1) {
-                    if (rows[hour].events) {
-                        rows[hour].events.sort(DayViewComponent.compareEventByStartOffset);
-                        orderedEvents = orderedEvents.concat(rows[hour].events);
-                    }
-                }
-                if (orderedEvents.length > 0) {
-                    this.placeEvents(orderedEvents);
-                }
-            }
-        }
-
-        if (this.dayviewShowCategoryView && this.dayviewCategorySource) {
-            this.categorizeAllDayEvents(allDayEvents);
+        } else {
+            this.onRangeChanged.emit(toMidnightRange(this.range));
         }
     }
 
-    categorizeAllDayEvents(allDayEvents: IDisplayAllDayEvent[]) {
-        const categoryIdAllDayEventsMap = (this.views[
-            this.currentViewIndex
-        ].categorizedAllDayEventsMap = new Map<string, IDisplayAllDayEvent[]>());
-
-        for (const displayAllDayEvent of allDayEvents) {
-            if (displayAllDayEvent.event.category) {
-                if (categoryIdAllDayEventsMap.get(displayAllDayEvent.event.category)) {
-                    categoryIdAllDayEventsMap.get(displayAllDayEvent.event.category)?.push(displayAllDayEvent);
-                } else {
-                    categoryIdAllDayEventsMap.set(displayAllDayEvent.event.category, [displayAllDayEvent]);
-                }
-            }
-        }
-    }
-
-    refreshView() {
-        this.range = this.getRange(this.calendarService.currentDate);
-        if (this.inited) {
-            const title = this.getTitle();
-            this.onTitleChanged.emit(title);
-        }
-
-        this.calendarService.populateAdjacentViews(this);
-        this.calendarService.rangeChanged(this);
-    }
-
-    getTitle(): string {
+    private getTitle(): string {
         const startingDate = new Date(this.range.startTime.getTime());
         startingDate.setHours(12, 0, 0, 0);
-        return this.formatTitle(startingDate);
+        return this.formatTitle()(startingDate);
     }
 
     select(row: IDayViewRow, category?: string) {
-        const selectedTime = row.time;
-        let events = row.events;
-        if (category) {
-            events = row.eventsGroupByCategory?.get(category) || [];
-        }
-
-        let disabled = false;
-        if (this.markDisabled) {
-            disabled = this.markDisabled(selectedTime);
-        }
+        const selectedTime = row.time,
+            events = category ? row.eventsGroupByCategory?.get(category) ?? [] : row.events;
 
         this.onTimeSelected.emit({
             selectedTime,
             category,
             events: events.map(e => e.event),
-            disabled
+            disabled: this.markDisabled()?.(selectedTime) ?? false
         });
-    }
-
-    placeEvents(orderedEvents: IDisplayEvent[]) {
-        this.calculatePosition(orderedEvents);
-        DayViewComponent.calculateWidth(orderedEvents, this.hourRange, this.hourParts);
-    }
-
-    placeAllDayEvents(orderedEvents: IDisplayEvent[]) {
-        this.calculatePosition(orderedEvents);
-    }
-
-    overlap(event1: IDisplayEvent, event2: IDisplayEvent): boolean {
-        let earlyEvent = event1,
-            lateEvent = event2;
-        if (
-            event1.startIndex > event2.startIndex ||
-            (event1.startIndex === event2.startIndex && event1.startOffset > event2.startOffset)
-        ) {
-            earlyEvent = event2;
-            lateEvent = event1;
-        }
-
-        if (earlyEvent.endIndex <= lateEvent.startIndex) {
-            return false;
-        } else {
-            return !(
-                earlyEvent.endIndex - lateEvent.startIndex === 1 &&
-                earlyEvent.endOffset + lateEvent.startOffset >= this.hourParts
-            );
-        }
-    }
-
-    calculatePosition(events: IDisplayEvent[]) {
-        const len = events.length,
-            isForbidden: boolean[] = new Array(len);
-        let maxColumn = 0,
-            col: number;
-
-        for (let i = 0; i < len; i += 1) {
-            for (col = 0; col < maxColumn; col += 1) {
-                isForbidden[col] = false;
-            }
-            for (let j = 0; j < i; j += 1) {
-                if (this.overlap(events[i], events[j])) {
-                    isForbidden[events[j].position] = true;
-                }
-            }
-            for (col = 0; col < maxColumn; col += 1) {
-                if (!isForbidden[col]) {
-                    break;
-                }
-            }
-            if (col < maxColumn) {
-                events[i].position = col;
-            } else {
-                events[i].position = maxColumn++;
-            }
-        }
-
-        if (this.dir === 'rtl') {
-            for (let i = 0; i < len; i += 1) {
-                events[i].position = maxColumn - 1 - events[i].position;
-            }
-        }
     }
 
     eventSelected(event: IEvent) {
@@ -686,6 +472,6 @@ export class DayViewComponent implements ICalendarComponent, OnInit, OnChanges, 
     }
 
     setScrollPosition(scrollPosition: number) {
-        this.initScrollPosition = scrollPosition;
+        this.initScrollPosition.set(scrollPosition);
     }
 }

@@ -1,4 +1,4 @@
-import { EventEmitter, TemplateRef } from '@angular/core';
+import { TemplateRef } from '@angular/core';
 
 export interface IEvent  {
     allDay: boolean;
@@ -81,19 +81,6 @@ export interface IDisplayWeekViewHeader {
 
 export interface IDisplayAllDayEvent {
     event: IEvent;
-}
-
-export interface ICalendarComponent {
-    currentViewIndex: number;
-    direction: number;
-    eventSource: IEvent[];
-    getRange: (date: Date) => IRange;
-    getViewData: (date: Date) => IView;
-    mode: CalendarMode;
-    range: IRange;
-    views: IView[];
-    onDataLoaded: () => void;
-    onRangeChanged: EventEmitter<IRange>;
 }
 
 export interface ITimeSelected {

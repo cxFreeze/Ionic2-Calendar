@@ -1,22 +1,22 @@
 import {
-  Component,
-  Input,
-  Output,
-  EventEmitter,
-  ElementRef,
-  SimpleChanges,
-  OnChanges,
-  AfterViewInit,
-  OnDestroy,
-  ViewEncapsulation,
-  NgZone,
-  ChangeDetectionStrategy
+    AfterViewInit,
+    ChangeDetectionStrategy,
+    Component,
+    DestroyRef,
+    ElementRef,
+    ViewEncapsulation,
+    effect,
+    inject,
+    input,
+    output,
+    viewChild
 } from '@angular/core';
 
+/** Scrollable container that starts at `initPosition` and can report where the user scrolled. */
 @Component({
     selector: 'init-position-scroll',
     template: `
-        <div class="scroll-content" style="height:100%">
+        <div #scrollContent class="scroll-content" style="height:100%">
             <ng-content></ng-content>
         </div>
     `,
@@ -24,58 +24,49 @@ import {
         .scroll-content {
             overflow-y: auto;
             overflow-x: hidden;
-        }        
+        }
     `],
     encapsulation: ViewEncapsulation.None,
     changeDetection: ChangeDetectionStrategy.Eager
 })
-export class initPositionScrollComponent implements OnChanges, AfterViewInit, OnDestroy {
-    @Input() initPosition!:number;
-    @Input() emitEvent?:boolean;
-    @Output() onScroll = new EventEmitter<number>();
+export class initPositionScrollComponent implements AfterViewInit {
+    readonly initPosition = input<number>();
+    readonly emitEvent = input(false);
+    readonly onScroll = output<number>();
 
-    private element:ElementRef;
-    private scrollContent!:HTMLElement;
-    private handler!:()=>void;
-    private listenerAttached = false;
+    private readonly scrollContent = viewChild.required<ElementRef<HTMLElement>>('scrollContent');
+    private readonly destroyRef = inject(DestroyRef);
+    private viewReady = false;
 
-    constructor(el:ElementRef, private ngZone: NgZone) {
-        this.element = el;
-    }
-
-    ngOnChanges(changes:SimpleChanges) {
-        const initPosition = changes['initPosition'];
-        if (initPosition && initPosition.currentValue !== undefined && this.scrollContent && initPosition.currentValue != this.scrollContent.scrollTop) {
-            const me =this;
-            this.ngZone.run(() => {
-                me.scrollContent.scrollTop = initPosition.currentValue;
-            });
-        }
+    constructor() {
+        effect(() => {
+            const position = this.initPosition();
+            if (this.viewReady && position !== undefined) {
+                const element = this.scrollContent().nativeElement;
+                if (position !== element.scrollTop) {
+                    element.scrollTop = position;
+                }
+            }
+        });
     }
 
     ngAfterViewInit() {
-        const scrollContent = this.scrollContent = this.element.nativeElement.querySelector('.scroll-content');
-        if (this.initPosition !== undefined) {
-            scrollContent.scrollTop = this.initPosition;
+        const element = this.scrollContent().nativeElement,
+            initPosition = this.initPosition();
+        this.viewReady = true;
+
+        if (initPosition !== undefined) {
+            element.scrollTop = initPosition;
         }
 
-        if (this.emitEvent && !this.listenerAttached) {
-            const onScroll = this.onScroll;
-            const me = this;
-            this.handler = function () {
-                if(me.initPosition != scrollContent.scrollTop) {
-                    onScroll.emit(scrollContent.scrollTop);
+        if (this.emitEvent()) {
+            const handler = () => {
+                if (this.initPosition() !== element.scrollTop) {
+                    this.onScroll.emit(element.scrollTop);
                 }
             };
-            this.listenerAttached = true;
-            scrollContent.addEventListener('scroll', this.handler);
-        }
-    }
-
-    ngOnDestroy() {
-        if (this.listenerAttached) {
-            this.scrollContent.removeEventListener('scroll', this.handler);
-            this.listenerAttached = false;
+            element.addEventListener('scroll', handler);
+            this.destroyRef.onDestroy(() => element.removeEventListener('scroll', handler));
         }
     }
 }
