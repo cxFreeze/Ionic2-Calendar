@@ -1,10 +1,12 @@
 {
   "name": "@cxfreeze/ionic-calendar",
-  "version": "3.0.1",
-  "description": "Ionic calendar component",
+  "version": "4.0.0",
+  "description": "Ionic calendar component for Angular (month, week and day views)",
   "keywords": [
     "Ionic",
-    "calendar"
+    "Angular",
+    "calendar",
+    "zoneless"
   ],
   "exports": {
     ".": "./src/index.ts"
