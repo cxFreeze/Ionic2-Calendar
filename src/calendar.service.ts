@@ -27,7 +27,7 @@ export class CalendarService {
         this.slideUpdated$ = this.slideUpdated.asObservable();
     }
 
-    setCurrentDate(val: Date, fromParent: boolean = false) {
+    setCurrentDate(val: Date, fromParent = false) {
         this._currentDate = new Date(val);
         if (fromParent) {
             this.currentDateChangedFromParent.next(val);
@@ -46,7 +46,7 @@ export class CalendarService {
                 component.onDataLoaded();
             }
         } else if (this.queryMode === 'remote') {
-            let rangeStart = new Date(component.range.startTime.getTime()),
+            const rangeStart = new Date(component.range.startTime.getTime()),
                 rangeEnd = new Date(component.range.endTime.getTime());
 
             rangeStart.setHours(0);
@@ -107,7 +107,7 @@ export class CalendarService {
     }
 
     getAdjacentViewStartTime(component: ICalendarComponent, direction: number): Date {
-        let adjacentCalendarDate = this.getAdjacentCalendarDate(component.mode, direction);
+        const adjacentCalendarDate = this.getAdjacentCalendarDate(component.mode, direction);
         return component.getRange(adjacentCalendarDate).startTime;
     }
 

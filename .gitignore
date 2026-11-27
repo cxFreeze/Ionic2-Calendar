@@ -4,3 +4,6 @@
 /dist
 /aot
 .angular
+/dist-demo
+/out-tsc
+/coverage

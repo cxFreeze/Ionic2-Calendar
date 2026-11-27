@@ -1,15 +1,16 @@
 import {
-    Component,
-    Input,
-    Output,
-    EventEmitter,
-    ElementRef,
-    SimpleChanges,
-    OnChanges,
-    AfterViewInit,
-    OnDestroy,
-    ViewEncapsulation,
-    NgZone
+  Component,
+  Input,
+  Output,
+  EventEmitter,
+  ElementRef,
+  SimpleChanges,
+  OnChanges,
+  AfterViewInit,
+  OnDestroy,
+  ViewEncapsulation,
+  NgZone,
+  ChangeDetectionStrategy
 } from '@angular/core';
 
 @Component({
@@ -26,6 +27,7 @@ import {
         }        
     `],
     encapsulation: ViewEncapsulation.None,
+    changeDetection: ChangeDetectionStrategy.Eager,
     standalone: false
 })
 export class initPositionScrollComponent implements OnChanges, AfterViewInit, OnDestroy {
@@ -36,14 +38,14 @@ export class initPositionScrollComponent implements OnChanges, AfterViewInit, On
     private element:ElementRef;
     private scrollContent!:HTMLElement;
     private handler!:()=>void;
-    private listenerAttached:boolean = false;
+    private listenerAttached = false;
 
     constructor(el:ElementRef, private ngZone: NgZone) {
         this.element = el;
     }
 
     ngOnChanges(changes:SimpleChanges) {
-        let initPosition = changes['initPosition'];
+        const initPosition = changes['initPosition'];
         if (initPosition && initPosition.currentValue !== undefined && this.scrollContent && initPosition.currentValue != this.scrollContent.scrollTop) {
             const me =this;
             this.ngZone.run(() => {
@@ -59,8 +61,8 @@ export class initPositionScrollComponent implements OnChanges, AfterViewInit, On
         }
 
         if (this.emitEvent && !this.listenerAttached) {
-            let onScroll = this.onScroll;
-            let me = this;
+            const onScroll = this.onScroll;
+            const me = this;
             this.handler = function () {
                 if(me.initPosition != scrollContent.scrollTop) {
                     onScroll.emit(scrollContent.scrollTop);

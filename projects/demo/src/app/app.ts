@@ -1,0 +1,138 @@
+import { ChangeDetectionStrategy, Component, signal, viewChild } from '@angular/core';
+import {
+  IonApp, IonButton, IonButtons, IonContent, IonHeader, IonItem, IonLabel, IonList,
+  IonSegment, IonSegmentButton, IonTitle, IonToggle, IonToolbar,
+} from '@ionic/angular';
+import { CalendarComponent, CalendarMode, NgCalendarModule, QueryMode, Step } from '@cxfreeze/ionic-calendar';
+
+interface DemoEvent {
+  title: string;
+  startTime: Date;
+  endTime: Date;
+  allDay: boolean;
+}
+
+interface DemoRange {
+  startTime: Date;
+  endTime: Date;
+}
+
+/**
+ * Manual test bench for the calendar. Written with signals + OnPush so that it keeps working
+ * once the demo is served without zone.js (`ng serve demo -c zoneless`).
+ */
+@Component({
+  selector: 'app-root',
+  templateUrl: './app.html',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [
+    NgCalendarModule,
+    IonApp, IonHeader, IonToolbar, IonTitle, IonButtons, IonButton, IonContent,
+    IonSegment, IonSegmentButton, IonLabel, IonToggle, IonList, IonItem,
+  ],
+})
+export class App {
+  private readonly calendar = viewChild.required(CalendarComponent);
+
+  readonly step = Step.QuarterHour;
+  readonly mode = signal<CalendarMode>('month');
+  readonly queryMode = signal<QueryMode>('local');
+  readonly currentDate = signal(new Date());
+  readonly eventSource = signal<DemoEvent[]>([]);
+  readonly title = signal('');
+  readonly lockSwipes = signal(false);
+  readonly customMonthTemplate = signal(false);
+  readonly log = signal<string[]>([]);
+
+  setMode(value: unknown) {
+    this.mode.set(value as CalendarMode);
+  }
+
+  setQueryMode(remote: boolean) {
+    this.queryMode.set(remote ? 'remote' : 'local');
+    this.eventSource.set([]);
+  }
+
+  loadRandomEvents() {
+    this.eventSource.set(createRandomEvents(new Date(), 60));
+  }
+
+  clearEvents() {
+    this.eventSource.set([]);
+  }
+
+  today() {
+    this.currentDate.set(new Date());
+  }
+
+  slidePrev() {
+    this.calendar().slidePrev();
+  }
+
+  slideNext() {
+    this.calendar().slideNext();
+  }
+
+  onCurrentDateChanged(date: Date) {
+    this.write('onCurrentDateChanged', date.toDateString());
+  }
+
+  onRangeChanged(range: DemoRange) {
+    this.write('onRangeChanged', `${range.startTime.toDateString()} → ${range.endTime.toDateString()}`);
+    if (this.queryMode() === 'remote') {
+      // Simulate a server round-trip: events arrive asynchronously, outside any template event.
+      setTimeout(() => this.eventSource.set(createRandomEvents(range.startTime, 40, range)), 300);
+    }
+  }
+
+  onEventSelected(event: DemoEvent) {
+    this.write('onEventSelected', event.title);
+  }
+
+  onTimeSelected(ev: { selectedTime: Date; events: unknown[]; disabled: boolean }) {
+    this.write('onTimeSelected', `${ev.selectedTime.toLocaleString()} (${ev.events.length} events${ev.disabled ? ', disabled' : ''})`);
+  }
+
+  onTitleChanged(title: string) {
+    this.title.set(title);
+    this.write('onTitleChanged', title);
+  }
+
+  markDisabled = (date: Date) => date.getDay() === 0 && date.getDate() <= 7;
+
+  private write(output: string, detail: string) {
+    const time = new Date().toLocaleTimeString();
+    this.log.update((lines) => [`${time}  ${output}: ${detail}`, ...lines].slice(0, 30));
+  }
+}
+
+function createRandomEvents(around: Date, count: number, range?: DemoRange): DemoEvent[] {
+  const events: DemoEvent[] = [];
+  const start = range ? range.startTime.getTime() : around.getTime() - 30 * 86400000;
+  const span = range ? range.endTime.getTime() - range.startTime.getTime() : 60 * 86400000;
+
+  for (let i = 0; i < count; i++) {
+    const day = new Date(start + Math.random() * span);
+    if (Math.random() < 0.25) {
+      const startDay = Math.floor(Math.random() * 3);
+      const utcStart = new Date(Date.UTC(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate()));
+      events.push({
+        title: `All day ${i}`,
+        startTime: utcStart,
+        endTime: new Date(utcStart.getTime() + (startDay + 1) * 86400000),
+        allDay: true,
+      });
+    } else {
+      const startMinute = Math.floor(Math.random() * 24 * 4) * 15;
+      const duration = (1 + Math.floor(Math.random() * 8)) * 15;
+      const startTime = new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, startMinute);
+      events.push({
+        title: `Event ${i}`,
+        startTime,
+        endTime: new Date(startTime.getTime() + duration * 60000),
+        allDay: false,
+      });
+    }
+  }
+  return events;
+}

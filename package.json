@@ -6,6 +6,9 @@
     "Ionic",
     "calendar"
   ],
+  "exports": {
+    ".": "./src/index.ts"
+  },
   "author": "cxfreeze",
   "license": "MIT",
   "repository": {
@@ -13,32 +16,45 @@
     "url": "git+https://github.com/cxFreeze/Ionic2-Calendar.git"
   },
   "scripts": {
-    "build": "ng build",
+    "build": "ng build Ionic2-Calendar",
+    "test": "ng test Ionic2-Calendar --watch=false",
+    "start": "ng serve demo",
+    "start:zoneless": "ng serve demo -c zoneless",
     "release": "npm run build && cd dist && npm publish",
-    "prepublishOnly": "node -e \"if(!require('fs').existsSync('fesm2022')){console.error('Publish the built package: npm run release');process.exit(1)}\""
-  },
-  "dependencies": {
-    "tslib": "^2.4.0"
+    "prepublishOnly": "node -e \"if(!require('fs').existsSync('fesm2022')){console.error('Publish the built package: npm run release');process.exit(1)}\"",
+    "lint": "ng lint"
   },
   "peerDependencies": {
-    "@angular/common": ">=19.2.5",
-    "@angular/core": ">=19.2.5",
+    "@angular/common": "^22.0.0",
+    "@angular/core": "^22.0.0",
     "@ionic/angular": "^9.0.0",
+    "rxjs": "^7.4.0",
     "swiper": "^11.0.6"
   },
   "devDependencies": {
-    "@angular-devkit/build-angular": "^19.2.0",
-    "@angular/cli": "^19.2.6",
-    "@angular/compiler": "^19.2.5",
-    "@angular/compiler-cli": "^19.2.6",
-    "ng-packagr": "^19.2.2",
-    "typescript": "^5.8.3",
+    "@angular/build": "^22.3.0",
+    "@angular/cli": "^22.3.0",
+    "@angular/common": "^22.3.0",
+    "@angular/compiler": "^22.3.0",
+    "@angular/compiler-cli": "^22.3.0",
+    "@angular/core": "^22.3.0",
+    "@angular/forms": "^22.3.0",
+    "@angular/platform-browser": "^22.3.0",
+    "@angular/router": "^22.3.0",
+    "@eslint/js": "^10.0.1",
     "@ionic/angular": "^9.0.13",
-    "swiper": "^11.0.6"
+    "angular-eslint": "22.8.0",
+    "eslint": "^10.14.0",
+    "jsdom": "^31.0.1",
+    "rxjs": "~7.8.2",
+    "swiper": "^11.0.6",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "8.72.2",
+    "vitest": "^5.1.2",
+    "zone.js": "^0.15.1"
   },
   "bugs": {
     "url": "https://github.com/cxFreeze/Ionic2-Calendar/issues"
   },
-  "homepage": "https://github.com/cxFreeze/Ionic2-Calendar#readme",
-  "main": "index.js"
+  "homepage": "https://github.com/cxFreeze/Ionic2-Calendar#readme"
 }

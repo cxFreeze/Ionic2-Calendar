@@ -1,0 +1,31 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "demo",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "ng",
+        "serve",
+        "demo",
+        "--port",
+        "4200"
+      ],
+      "port": 4200
+    },
+    {
+      "name": "demo-zoneless",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "ng",
+        "serve",
+        "demo",
+        "-c",
+        "zoneless",
+        "--port",
+        "4201"
+      ],
+      "port": 4201
+    }
+  ]
+}

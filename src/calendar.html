@@ -1,71 +1,95 @@
 <ng-template #monthviewDefaultDisplayEventTemplate let-view="view" let-row="row" let-col="col">
-    {{view.dates[row*7+col].label}}
+  {{view.dates[row*7+col].label}}
 </ng-template>
 <ng-template #monthviewDefaultEventDetailTemplate let-showEventDetail="showEventDetail" let-selectedDate="selectedDate"
-    let-noEventsLabel="noEventsLabel">
-    <ion-list class="event-detail-container" has-bouncing="false" *ngIf="showEventDetail" overflow-scroll="false">
-        <ion-item *ngFor="let event of selectedDate?.events" (click)="eventSelected(event)">
-            <span *ngIf="!event.allDay" class="monthview-eventdetail-timecolumn">{{event.startTime|date: 'HH:mm'}}
-                -
-                {{event.endTime|date: 'HH:mm'}}
+  let-noEventsLabel="noEventsLabel">
+  @if (showEventDetail) {
+    <ion-list class="event-detail-container" has-bouncing="false" overflow-scroll="false">
+      @for (event of selectedDate?.events; track event) {
+        <ion-item (click)="eventSelected(event)">
+          @if (!event.allDay) {
+            <span class="monthview-eventdetail-timecolumn">{{event.startTime|date: 'HH:mm'}}
+              -
+              {{event.endTime|date: 'HH:mm'}}
             </span>
-            <span *ngIf="event.allDay" class="monthview-eventdetail-timecolumn">{{allDayLabel}}</span>
-            <span class="event-detail"> | {{event.title}} </span>
-            <span class="event-detail event-category-detail" *ngIf="event.categoryId">[{{event.categoryName}}]</span>
+          }
+          @if (event.allDay) {
+            <span class="monthview-eventdetail-timecolumn">{{allDayLabel}}</span>
+          }
+          <span class="event-detail"> | {{event.title}} </span>
+          @if (event.categoryId) {
+            <span class="event-detail event-category-detail">[{{event.categoryName}}]</span>
+          }
         </ion-item>
-        <ion-item *ngIf="selectedDate?.events.length==0">
-            <div class="no-events-label">{{noEventsLabel}}</div>
+      }
+      @if (selectedDate?.events.length==0) {
+        <ion-item>
+          <div class="no-events-label">{{noEventsLabel}}</div>
         </ion-item>
+      }
     </ion-list>
+  }
 </ng-template>
 <ng-template #defaultWeekviewHeaderTemplate let-viewDate="viewDate">
-    {{ viewDate.dayHeader }}
+  {{ viewDate.dayHeader }}
 </ng-template>
 <ng-template #defaultCategoryItemTemplate let-category="category">
-    {{ category }}
+  {{ category }}
 </ng-template>
 <ng-template #defaultAllDayEventTemplate let-displayEvent="displayEvent">
-    <div class="calendar-event-inner">{{displayEvent.event.title}}</div>
+  <div class="calendar-event-inner">{{displayEvent.event.title}}</div>
 </ng-template>
 <ng-template #defaultNormalEventTemplate let-displayEvent="displayEvent">
-    <div class="calendar-event-inner">{{displayEvent.event.title}}</div>
+  <div class="calendar-event-inner">{{displayEvent.event.title}}</div>
 </ng-template>
 <ng-template #defaultWeekViewAllDayEventSectionTemplate let-day="day" let-eventTemplate="eventTemplate">
-    <div [ngClass]="{'calendar-event-wrap': day.events}" *ngIf="day.events"
-        [ngStyle]="{height: 25*day.events.length+'px'}">
-        <div *ngFor="let displayEvent of day.events" class="calendar-event" tappable
-            (click)="eventSelected(displayEvent.event)"
-            [ngStyle]="{top: 25*displayEvent.position+'px', width: 100*(displayEvent.endIndex-displayEvent.startIndex)+'%', height: '25px'}">
-            <ng-template [ngTemplateOutlet]="eventTemplate" [ngTemplateOutletContext]="{displayEvent:displayEvent}">
-            </ng-template>
+  @if (day.events) {
+    <div [ngClass]="{'calendar-event-wrap': day.events}"
+      [ngStyle]="{height: 25*day.events.length+'px'}">
+      @for (displayEvent of day.events; track displayEvent) {
+        <div class="calendar-event" tappable
+          (click)="eventSelected(displayEvent.event)"
+          [ngStyle]="{top: 25*displayEvent.position+'px', width: 100*(displayEvent.endIndex-displayEvent.startIndex)+'%', height: '25px'}">
+          <ng-template [ngTemplateOutlet]="eventTemplate" [ngTemplateOutletContext]="{displayEvent:displayEvent}">
+          </ng-template>
         </div>
+      }
     </div>
+  }
 </ng-template>
 <ng-template #defaultDayViewAllDayEventSectionTemplate let-allDayEvents="allDayEvents"
-    let-eventTemplate="eventTemplate">
-    <div *ngFor="let displayEvent of allDayEvents; let eventIndex=index" class="calendar-event" tappable
-        (click)="eventSelected(displayEvent.event)" [ngStyle]="{top: 25*eventIndex+'px',width: '100%',height:'25px'}">
-        <ng-template [ngTemplateOutlet]="eventTemplate" [ngTemplateOutletContext]="{displayEvent:displayEvent}">
-        </ng-template>
+  let-eventTemplate="eventTemplate">
+  @for (displayEvent of allDayEvents; track displayEvent; let eventIndex = $index) {
+    <div class="calendar-event" tappable
+      (click)="eventSelected(displayEvent.event)" [ngStyle]="{top: 25*eventIndex+'px',width: '100%',height:'25px'}">
+      <ng-template [ngTemplateOutlet]="eventTemplate" [ngTemplateOutletContext]="{displayEvent:displayEvent}">
+      </ng-template>
     </div>
+  }
 </ng-template>
 <ng-template #defaultNormalEventSectionTemplate let-tm="tm" let-hourParts="hourParts" let-eventTemplate="eventTemplate">
-    <div [ngClass]="{'calendar-event-wrap': tm.events}" *ngIf="tm.events">
-        <div *ngFor="let displayEvent of tm.events" class="calendar-event" tappable
-            (click)="eventSelected(displayEvent.event)"
-            [ngStyle]="{top: (37*displayEvent.startOffset/hourParts)+'px',left: 100/displayEvent.overlapNumber*displayEvent.position+'%', width: 100/displayEvent.overlapNumber+'%', height: 37*(displayEvent.endIndex -displayEvent.startIndex - (displayEvent.endOffset + displayEvent.startOffset)/hourParts)+'px'}">
-            <ng-template [ngTemplateOutlet]="eventTemplate" [ngTemplateOutletContext]="{displayEvent:displayEvent}">
-            </ng-template>
+  @if (tm.events) {
+    <div [ngClass]="{'calendar-event-wrap': tm.events}">
+      @for (displayEvent of tm.events; track displayEvent) {
+        <div class="calendar-event" tappable
+          (click)="eventSelected(displayEvent.event)"
+          [ngStyle]="{top: (37*displayEvent.startOffset/hourParts)+'px',left: 100/displayEvent.overlapNumber*displayEvent.position+'%', width: 100/displayEvent.overlapNumber+'%', height: 37*(displayEvent.endIndex -displayEvent.startIndex - (displayEvent.endOffset + displayEvent.startOffset)/hourParts)+'px'}">
+          <ng-template [ngTemplateOutlet]="eventTemplate" [ngTemplateOutletContext]="{displayEvent:displayEvent}">
+          </ng-template>
         </div>
+      }
     </div>
+  }
 </ng-template>
 <ng-template #defaultInactiveAllDayEventSectionTemplate>
 </ng-template>
 <ng-template #defaultInactiveNormalEventSectionTemplate>
 </ng-template>
 
-<div [ngSwitch]="calendarMode" class="{{calendarMode}}view-container">
-    <monthview *ngSwitchCase="'month'" [formatDay]="formatDay" [formatDayHeader]="formatDayHeader"
+<div class="{{calendarMode}}view-container">
+  @switch (calendarMode) {
+    @case ('month') {
+      <monthview [formatDay]="formatDay" [formatDayHeader]="formatDayHeader"
         [formatMonthTitle]="formatMonthTitle" [startingDayMonth]="startingDayMonth" [showEventDetail]="showEventDetail"
         [noEventsLabel]="noEventsLabel" [autoSelect]="autoSelect" [eventSource]="eventSource"
         [markDisabled]="markDisabled"
@@ -76,8 +100,10 @@
         [lockSwipeToNext]="lockSwipeToNext" [lockSwipes]="lockSwipes" [sliderOptions]="sliderOptions"
         (onRangeChanged)="rangeChanged($event)" (onEventSelected)="eventSelected($event)"
         (onTimeSelected)="timeSelected($event)" (onTitleChanged)="titleChanged($event)">
-    </monthview>
-    <weekview *ngSwitchCase="'week'" [formatWeekTitle]="formatWeekTitle"
+      </monthview>
+    }
+    @case ('week') {
+      <weekview [formatWeekTitle]="formatWeekTitle"
         [formatWeekViewDayHeader]="formatWeekViewDayHeader" [formatHourColumn]="formatHourColumn"
         [startingDayWeek]="startingDayWeek" [allDayLabel]="allDayLabel" [hourParts]="hourParts"
         [autoSelect]="autoSelect" [hourSegments]="hourSegments" [eventSource]="eventSource"
@@ -94,8 +120,10 @@
         [sliderOptions]="sliderOptions" (onRangeChanged)="rangeChanged($event)"
         (onEventSelected)="eventSelected($event)" (onDayHeaderSelected)="daySelected($event)"
         (onTimeSelected)="timeSelected($event)" (onTitleChanged)="titleChanged($event)">
-    </weekview>
-    <dayview *ngSwitchCase="'day'" [formatDayTitle]="formatDayTitle" [formatHourColumn]="formatHourColumn"
+      </weekview>
+    }
+    @case ('day') {
+      <dayview [formatDayTitle]="formatDayTitle" [formatHourColumn]="formatHourColumn"
         [allDayLabel]="allDayLabel" [hourParts]="hourParts" [hourSegments]="hourSegments" [eventSource]="eventSource"
         [markDisabled]="markDisabled"
         [dayviewCategoryItemTemplate]="dayviewCategoryItemTemplate||defaultCategoryItemTemplate"
@@ -113,5 +141,7 @@
         [dayviewShowCategoryView]="dayviewShowCategoryView"
         (onEventSelected)="eventSelected($event)" (onTimeSelected)="timeSelected($event)"
         (onTitleChanged)="titleChanged($event)">
-    </dayview>
+      </dayview>
+    }
+  }
 </div>

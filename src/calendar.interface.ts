@@ -87,12 +87,12 @@ export interface ICalendarComponent {
     currentViewIndex: number;
     direction: number;
     eventSource: IEvent[];
-    getRange: { (date: Date): IRange };
-    getViewData: { (date: Date): IView };
+    getRange: (date: Date) => IRange;
+    getViewData: (date: Date) => IView;
     mode: CalendarMode;
     range: IRange;
     views: IView[];
-    onDataLoaded: { (): void };
+    onDataLoaded: () => void;
     onRangeChanged: EventEmitter<IRange>;
 }
 
@@ -145,14 +145,14 @@ export interface IDayViewCategoryItemTemplateContext {
 }
 
 export interface IDateFormatter {
-    formatMonthViewDay?: { (date: Date): string };
-    formatMonthViewDayHeader?: { (date: Date): string };
-    formatMonthViewTitle?: { (date: Date): string };
-    formatWeekViewDayHeader?: { (date: Date): string };
-    formatWeekViewTitle?: { (date: Date): string };
-    formatWeekViewHourColumn?: { (date: Date): string };
-    formatDayViewTitle?: { (date: Date): string };
-    formatDayViewHourColumn?: { (date: Date): string };
+    formatMonthViewDay?: (date: Date) => string;
+    formatMonthViewDayHeader?: (date: Date) => string;
+    formatMonthViewTitle?: (date: Date) => string;
+    formatWeekViewDayHeader?: (date: Date) => string;
+    formatWeekViewTitle?: (date: Date) => string;
+    formatWeekViewHourColumn?: (date: Date) => string;
+    formatDayViewTitle?: (date: Date) => string;
+    formatDayViewHourColumn?: (date: Date) => string;
 }
 
 export type CalendarMode = 'day' | 'month' | 'week';

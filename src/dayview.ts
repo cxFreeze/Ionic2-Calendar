@@ -1,20 +1,21 @@
 import { DatePipe } from '@angular/common';
 import {
-    AfterViewInit,
-    Component,
-    ElementRef,
-    EventEmitter,
-    HostBinding,
-    Input,
-    NgZone,
-    OnChanges,
-    OnDestroy,
-    OnInit,
-    Output,
-    SimpleChanges,
-    TemplateRef,
-    ViewChild,
-    ViewEncapsulation
+  AfterViewInit,
+  Component,
+  ElementRef,
+  EventEmitter,
+  HostBinding,
+  Input,
+  NgZone,
+  OnChanges,
+  OnDestroy,
+  OnInit,
+  Output,
+  SimpleChanges,
+  TemplateRef,
+  ViewChild,
+  ViewEncapsulation,
+  ChangeDetectionStrategy
 } from '@angular/core';
 import { Subscription } from 'rxjs';
 import { Swiper } from 'swiper';
@@ -42,6 +43,7 @@ import { CalendarService } from './calendar.service';
     templateUrl: './dayview.html',
     styleUrls: ['./dayview.css'],
     encapsulation: ViewEncapsulation.None,
+    changeDetection: ChangeDetectionStrategy.Eager,
     standalone: false
 })
 export class DayViewComponent implements ICalendarComponent, OnInit, OnChanges, OnDestroy, AfterViewInit {
@@ -252,7 +254,7 @@ export class DayViewComponent implements ICalendarComponent, OnInit, OnChanges, 
 
     ngAfterViewInit() {
         this.slider = new Swiper(this.swiperElement?.nativeElement, this.sliderOptions);
-        let me = this;
+        const me = this;
         this.slider.on('slideNextTransitionEnd', function () {
             me.onSlideChanged(1);
         });
@@ -531,7 +533,7 @@ export class DayViewComponent implements ICalendarComponent, OnInit, OnChanges, 
                     let displayEvents: IDisplayEvent[] = [];
 
                     for (let hour = 0; hour < this.hourRange; hour += 1) {
-                        let groupedEvents = rows[hour].eventsGroupByCategory?.get(category);
+                        const groupedEvents = rows[hour].eventsGroupByCategory?.get(category);
                         if (groupedEvents) {
                             groupedEvents.sort(DayViewComponent.compareEventByStartOffset);
                             displayEvents = displayEvents.concat(groupedEvents);

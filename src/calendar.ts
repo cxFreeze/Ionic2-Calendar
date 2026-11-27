@@ -1,4 +1,4 @@
-import { Component, EventEmitter, Input, OnInit, Output, TemplateRef, Inject, LOCALE_ID, NgZone } from '@angular/core';
+import { Component, EventEmitter, Input, OnInit, Output, TemplateRef, Inject, LOCALE_ID, NgZone, ChangeDetectionStrategy, OnDestroy } from '@angular/core';
 import { Subscription } from 'rxjs';
 import { CalendarService } from './calendar.service';
 import SwiperCore from 'swiper';
@@ -13,9 +13,10 @@ SwiperCore.use([IonicSlides]);
     templateUrl: './calendar.html',
     styleUrls: ['./calendar.css'],
     providers: [CalendarService],
+    changeDetection: ChangeDetectionStrategy.Eager,
     standalone: false
 })
-export class CalendarComponent implements OnInit {
+export class CalendarComponent implements OnInit, OnDestroy {
     @Input()
     get currentDate():Date {
         return this._currentDate;
@@ -33,22 +34,22 @@ export class CalendarComponent implements OnInit {
 
     @Input() eventSource:IEvent[] = [];
     @Input() calendarMode:CalendarMode = 'month';
-    @Input() formatDay:string = 'd';
-    @Input() formatDayHeader:string = 'EEE';
-    @Input() formatDayTitle:string = 'MMMM dd, yyyy';
-    @Input() formatWeekTitle:string = 'MMMM yyyy, \'Week\' w';
-    @Input() formatMonthTitle:string = 'MMMM yyyy';
-    @Input() formatWeekViewDayHeader:string = 'EEE d';
-    @Input() formatHourColumn:string = 'ha';
-    @Input() showEventDetail:boolean = true;
-    @Input() startingDayMonth:number = 0;
-    @Input() startingDayWeek:number = 0;
-    @Input() allDayLabel:string = 'all day';
-    @Input() noEventsLabel:string = 'No Events';
+    @Input() formatDay = 'd';
+    @Input() formatDayHeader = 'EEE';
+    @Input() formatDayTitle = 'MMMM dd, yyyy';
+    @Input() formatWeekTitle = 'MMMM yyyy, \'Week\' w';
+    @Input() formatMonthTitle = 'MMMM yyyy';
+    @Input() formatWeekViewDayHeader = 'EEE d';
+    @Input() formatHourColumn = 'ha';
+    @Input() showEventDetail = true;
+    @Input() startingDayMonth = 0;
+    @Input() startingDayWeek = 0;
+    @Input() allDayLabel = 'all day';
+    @Input() noEventsLabel = 'No Events';
     @Input() queryMode:QueryMode = 'local';
     @Input() step:Step = Step.Hour;
-    @Input() timeInterval:number = 60;
-    @Input() autoSelect:boolean = true;
+    @Input() timeInterval = 60;
+    @Input() autoSelect = true;
     @Input() markDisabled?:(date:Date) => boolean;
     @Input() monthviewDisplayEventTemplate?:TemplateRef<IMonthViewDisplayEventTemplateContext>;
     @Input() monthviewInactiveDisplayEventTemplate?:TemplateRef<IMonthViewDisplayEventTemplateContext>;
@@ -68,18 +69,18 @@ export class CalendarComponent implements OnInit {
     @Input() dayviewInactiveAllDayEventSectionTemplate?:TemplateRef<IDayViewAllDayEventSectionTemplateContext>;
     @Input() dayviewInactiveNormalEventSectionTemplate?:TemplateRef<IDayViewNormalEventSectionTemplateContext>;
     @Input() dateFormatter?:IDateFormatter;
-    @Input() dir:string = "";
-    @Input() scrollToHour:number = 0;
-    @Input() preserveScrollPosition:boolean = false;
-    @Input() lockSwipeToPrev:boolean = false;
-    @Input() lockSwipeToNext:boolean = false;
-    @Input() lockSwipes:boolean = false;
-    @Input() locale:string = "";
-    @Input() startHour:number = 0;
-    @Input() endHour:number = 24;
+    @Input() dir = "";
+    @Input() scrollToHour = 0;
+    @Input() preserveScrollPosition = false;
+    @Input() lockSwipeToPrev = false;
+    @Input() lockSwipeToNext = false;
+    @Input() lockSwipes = false;
+    @Input() locale = "";
+    @Input() startHour = 0;
+    @Input() endHour = 24;
     @Input() sliderOptions:any;
     @Input() dayviewCategorySource?:Set<string>;
-    @Input() dayviewShowCategoryView:boolean = false;
+    @Input() dayviewShowCategoryView = false;
 
     @Output() onCurrentDateChanged = new EventEmitter<Date>();
     @Output() onRangeChanged = new EventEmitter<IRange>();

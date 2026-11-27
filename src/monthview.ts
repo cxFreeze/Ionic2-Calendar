@@ -1,18 +1,19 @@
 import {
-    Component,
-    OnInit,
-    OnChanges,
-    Input,
-    Output,
-    EventEmitter,
-    SimpleChanges,
-    TemplateRef,
-    OnDestroy,
-    AfterViewInit,
-    NgZone,
-    ViewChild,
-    ElementRef,
-    ChangeDetectorRef
+  Component,
+  OnInit,
+  OnChanges,
+  Input,
+  Output,
+  EventEmitter,
+  SimpleChanges,
+  TemplateRef,
+  OnDestroy,
+  AfterViewInit,
+  NgZone,
+  ViewChild,
+  ElementRef,
+  ChangeDetectorRef,
+  ChangeDetectionStrategy
 } from '@angular/core';
 import {Subscription} from 'rxjs';
 import {DatePipe} from '@angular/common';
@@ -26,6 +27,7 @@ import {CalendarService} from './calendar.service';
     selector: 'monthview',
     templateUrl: './monthview.html',
     styleUrls: ['./monthview.css'],
+    changeDetection: ChangeDetectionStrategy.Eager,
     standalone: false
 })
 export class MonthViewComponent implements ICalendarComponent, OnInit, OnDestroy, OnChanges, AfterViewInit {
@@ -202,7 +204,7 @@ export class MonthViewComponent implements ICalendarComponent, OnInit, OnDestroy
 
     ngAfterViewInit() {
         this.slider = new Swiper(this.swiperElement?.nativeElement, this.sliderOptions);
-        let me = this;
+        const me = this;
 
         this.slider.on('transitionEnd', function(event) {
             me.onSlideChanged(event.realIndex);

@@ -1,20 +1,21 @@
 import {DatePipe} from '@angular/common';
 import {
-    Component,
-    OnInit,
-    OnChanges,
-    HostBinding,
-    Input,
-    Output,
-    EventEmitter,
-    SimpleChanges,
-    ViewEncapsulation,
-    TemplateRef,
-    ElementRef,
-    OnDestroy, 
-    AfterViewInit,
-    NgZone,
-    ViewChild
+  Component,
+  OnInit,
+  OnChanges,
+  HostBinding,
+  Input,
+  Output,
+  EventEmitter,
+  SimpleChanges,
+  ViewEncapsulation,
+  TemplateRef,
+  ElementRef,
+  OnDestroy,
+  AfterViewInit,
+  NgZone,
+  ViewChild,
+  ChangeDetectionStrategy
 } from '@angular/core';
 import {Subscription} from 'rxjs';
 import {Swiper} from 'swiper';
@@ -43,6 +44,7 @@ import {CalendarService} from './calendar.service';
     templateUrl: './weekview.html',
     styleUrls: ['./weekview.css'],
     encapsulation: ViewEncapsulation.None,
+    changeDetection: ChangeDetectionStrategy.Eager,
     standalone: false
 })
 export class WeekViewComponent implements ICalendarComponent, OnInit, OnChanges, OnDestroy, AfterViewInit {
@@ -282,7 +284,7 @@ export class WeekViewComponent implements ICalendarComponent, OnInit, OnChanges,
 
     ngAfterViewInit() {
         this.slider = new Swiper(this.swiperElement?.nativeElement, this.sliderOptions);
-        let me = this;
+        const me = this;
         this.slider.on('slideNextTransitionEnd', function() {
             me.onSlideChanged(1);
         });

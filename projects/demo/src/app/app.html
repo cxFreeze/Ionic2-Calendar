@@ -1,0 +1,69 @@
+<ion-app>
+  <ion-header>
+    <ion-toolbar>
+      <ion-buttons slot="start">
+        <ion-button (click)="slidePrev()" aria-label="Previous">‹</ion-button>
+        <ion-button (click)="today()">Today</ion-button>
+        <ion-button (click)="slideNext()" aria-label="Next">›</ion-button>
+      </ion-buttons>
+      <ion-title>{{ title() }}</ion-title>
+    </ion-toolbar>
+    <ion-toolbar>
+      <ion-segment [value]="mode()" (ionChange)="setMode($event.detail.value)">
+        <ion-segment-button value="month"><ion-label>Month</ion-label></ion-segment-button>
+        <ion-segment-button value="week"><ion-label>Week</ion-label></ion-segment-button>
+        <ion-segment-button value="day"><ion-label>Day</ion-label></ion-segment-button>
+      </ion-segment>
+    </ion-toolbar>
+  </ion-header>
+
+  <ion-content>
+    <ng-template #customMonthCell let-view="view" let-row="row" let-col="col">
+      {{ view.dates[row * 7 + col].label }}
+      @if (view.dates[row * 7 + col].hasEvent) {
+        <span class="month-cell-dot"></span>
+      }
+    </ng-template>
+
+    <calendar
+      [eventSource]="eventSource()"
+      [calendarMode]="mode()"
+      [currentDate]="currentDate()"
+      [queryMode]="queryMode()"
+      [step]="step"
+      [startingDayMonth]="1"
+      [startingDayWeek]="1"
+      [scrollToHour]="8"
+      [lockSwipes]="lockSwipes()"
+      [markDisabled]="markDisabled"
+      [monthviewDisplayEventTemplate]="customMonthTemplate() ? customMonthCell : undefined"
+      (onCurrentDateChanged)="onCurrentDateChanged($event)"
+      (onRangeChanged)="onRangeChanged($event)"
+      (onEventSelected)="onEventSelected($event)"
+      (onTimeSelected)="onTimeSelected($event)"
+      (onTitleChanged)="onTitleChanged($event)">
+    </calendar>
+
+    <ion-list class="demo-controls">
+      <ion-item>
+        <ion-button size="small" (click)="loadRandomEvents()" [disabled]="queryMode() === 'remote'">Random events</ion-button>
+        <ion-button size="small" fill="outline" (click)="clearEvents()">Clear</ion-button>
+      </ion-item>
+      <ion-item>
+        <ion-toggle [checked]="queryMode() === 'remote'" (ionChange)="setQueryMode($event.detail.checked)">Remote query mode</ion-toggle>
+      </ion-item>
+      <ion-item>
+        <ion-toggle [checked]="lockSwipes()" (ionChange)="lockSwipes.set($event.detail.checked)">Lock swipes</ion-toggle>
+      </ion-item>
+      <ion-item>
+        <ion-toggle [checked]="customMonthTemplate()" (ionChange)="customMonthTemplate.set($event.detail.checked)">Custom month cell template</ion-toggle>
+      </ion-item>
+    </ion-list>
+
+    <div class="demo-log">
+      @for (line of log(); track $index) {
+        <div>{{ line }}</div>
+      }
+    </div>
+  </ion-content>
+</ion-app>
