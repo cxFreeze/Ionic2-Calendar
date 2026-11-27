@@ -16,7 +16,7 @@ import {
   ChangeDetectionStrategy
 } from '@angular/core';
 import {Subscription} from 'rxjs';
-import {DatePipe} from '@angular/common';
+import {DatePipe, NgClass, NgTemplateOutlet} from '@angular/common';
 import {Swiper} from 'swiper';
 import {SwiperOptions} from 'swiper/types';
 
@@ -25,10 +25,10 @@ import {CalendarService} from './calendar.service';
 
 @Component({
     selector: 'monthview',
+    imports: [NgClass, NgTemplateOutlet],
     templateUrl: './monthview.html',
     styleUrls: ['./monthview.css'],
-    changeDetection: ChangeDetectionStrategy.Eager,
-    standalone: false
+    changeDetection: ChangeDetectionStrategy.Eager
 })
 export class MonthViewComponent implements ICalendarComponent, OnInit, OnDestroy, OnChanges, AfterViewInit {
 

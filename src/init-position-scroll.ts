@@ -27,8 +27,7 @@ import {
         }        
     `],
     encapsulation: ViewEncapsulation.None,
-    changeDetection: ChangeDetectionStrategy.Eager,
-    standalone: false
+    changeDetection: ChangeDetectionStrategy.Eager
 })
 export class initPositionScrollComponent implements OnChanges, AfterViewInit, OnDestroy {
     @Input() initPosition!:number;

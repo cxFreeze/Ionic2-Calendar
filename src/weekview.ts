@@ -1,4 +1,4 @@
-import {DatePipe} from '@angular/common';
+import {DatePipe, NgClass, NgTemplateOutlet} from '@angular/common';
 import {
   Component,
   OnInit,
@@ -38,14 +38,15 @@ import type {
     IWeekViewNormalEventSectionTemplateContext
 } from './calendar.interface';
 import {CalendarService} from './calendar.service';
+import {initPositionScrollComponent} from './init-position-scroll';
 
 @Component({
     selector: 'weekview',
+    imports: [NgClass, NgTemplateOutlet, initPositionScrollComponent],
     templateUrl: './weekview.html',
     styleUrls: ['./weekview.css'],
     encapsulation: ViewEncapsulation.None,
-    changeDetection: ChangeDetectionStrategy.Eager,
-    standalone: false
+    changeDetection: ChangeDetectionStrategy.Eager
 })
 export class WeekViewComponent implements ICalendarComponent, OnInit, OnChanges, OnDestroy, AfterViewInit {
 

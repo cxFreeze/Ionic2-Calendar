@@ -11,7 +11,7 @@ import type { CalendarMode, IEvent, IRange, ITimeSelected, QueryMode } from './c
  */
 
 @Component({
-  imports: [NgCalendarModule],
+  imports: [CalendarComponent],
   template: `
     <calendar
       [calendarMode]="mode()"
@@ -60,6 +60,7 @@ class HostComponent {
  * only the calendar itself can get its new view on screen.
  */
 @Component({
+  // Imports the deprecated NgModule on purpose, to keep the backward-compatible entry point covered.
   imports: [NgCalendarModule],
   template: `<calendar [calendarMode]="mode()" [currentDate]="currentDate" [startingDayMonth]="1" [startingDayWeek]="1" [sliderOptions]="sliderOptions"></calendar>`,
 })

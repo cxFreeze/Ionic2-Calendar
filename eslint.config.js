@@ -22,9 +22,9 @@ module.exports = defineConfig([
       // used by every consumer, renaming them would be a breaking change.
       '@angular-eslint/component-selector': 'off',
       '@angular-eslint/no-output-on-prefix': 'off',
-      // Targets of the upcoming migration phases (standalone, inject(), typed API): reported as
+      // Targets of the upcoming migration phases (inject(), typed API): reported as
       // warnings so they stay visible without blocking the build.
-      '@angular-eslint/prefer-standalone': 'warn',
+      '@angular-eslint/prefer-standalone': 'error',
       '@angular-eslint/prefer-inject': 'warn',
       '@typescript-eslint/no-explicit-any': 'warn',
     },

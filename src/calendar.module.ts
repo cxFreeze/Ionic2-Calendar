@@ -1,18 +1,13 @@
 import { NgModule } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { IonItem, IonList } from '@ionic/angular';
-import { MonthViewComponent } from './monthview';
-import { WeekViewComponent } from './weekview';
-import { DayViewComponent } from './dayview';
 import { CalendarComponent } from './calendar';
-import { initPositionScrollComponent } from './init-position-scroll';
 
+/**
+ * @deprecated `CalendarComponent` is standalone: import it directly in your component's or
+ * NgModule's `imports` instead. This module is kept for backward compatibility and will be
+ * removed in a future major version.
+ */
 @NgModule({
-    declarations: [
-        MonthViewComponent, WeekViewComponent, DayViewComponent, CalendarComponent, initPositionScrollComponent
-    ],
-    // Ionic 9: standalone Ionic components (IonicModule is no longer exported from @ionic/angular).
-    imports: [IonItem, IonList, CommonModule],
+    imports: [CalendarComponent],
     exports: [CalendarComponent]
 })
 export class NgCalendarModule {}

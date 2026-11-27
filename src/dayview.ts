@@ -1,4 +1,4 @@
-import { DatePipe } from '@angular/common';
+import { DatePipe, NgClass, NgStyle, NgTemplateOutlet } from '@angular/common';
 import {
   AfterViewInit,
   Component,
@@ -37,14 +37,15 @@ import {
     ITimeSelected
 } from './calendar.interface';
 import { CalendarService } from './calendar.service';
+import { initPositionScrollComponent } from './init-position-scroll';
 
 @Component({
     selector: 'dayview',
+    imports: [NgClass, NgStyle, NgTemplateOutlet, initPositionScrollComponent],
     templateUrl: './dayview.html',
     styleUrls: ['./dayview.css'],
     encapsulation: ViewEncapsulation.None,
-    changeDetection: ChangeDetectionStrategy.Eager,
-    standalone: false
+    changeDetection: ChangeDetectionStrategy.Eager
 })
 export class DayViewComponent implements ICalendarComponent, OnInit, OnChanges, OnDestroy, AfterViewInit {
     constructor(private calendarService: CalendarService, private elm: ElementRef, private zone: NgZone) {}

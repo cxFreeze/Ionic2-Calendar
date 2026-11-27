@@ -2,7 +2,11 @@ import { Component, EventEmitter, Input, OnInit, Output, TemplateRef, Inject, LO
 import { Subscription } from 'rxjs';
 import { CalendarService } from './calendar.service';
 import SwiperCore from 'swiper';
-import { IonicSlides } from '@ionic/angular';
+import { DatePipe, NgClass, NgStyle, NgTemplateOutlet } from '@angular/common';
+import { IonicSlides, IonItem, IonList } from '@ionic/angular';
+import { MonthViewComponent } from './monthview';
+import { WeekViewComponent } from './weekview';
+import { DayViewComponent } from './dayview';
 import { IEvent, CalendarMode, QueryMode, Step, IMonthViewDisplayEventTemplateContext, IMonthViewEventDetailTemplateContext, IDisplayWeekViewHeader, IDisplayAllDayEvent, IDisplayEvent, IWeekViewAllDayEventSectionTemplateContext, IDayViewAllDayEventSectionTemplateContext, IWeekViewNormalEventSectionTemplateContext, IDayViewNormalEventSectionTemplateContext, IDateFormatter, IRange, ITimeSelected } from './calendar.interface';
 
 SwiperCore.use([IonicSlides]);
@@ -10,11 +14,11 @@ SwiperCore.use([IonicSlides]);
 
 @Component({
     selector: 'calendar',
+    imports: [NgClass, NgStyle, NgTemplateOutlet, DatePipe, IonList, IonItem, MonthViewComponent, WeekViewComponent, DayViewComponent],
     templateUrl: './calendar.html',
     styleUrls: ['./calendar.css'],
     providers: [CalendarService],
-    changeDetection: ChangeDetectionStrategy.Eager,
-    standalone: false
+    changeDetection: ChangeDetectionStrategy.Eager
 })
 export class CalendarComponent implements OnInit, OnDestroy {
     @Input()

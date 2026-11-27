@@ -3,7 +3,7 @@ import {
   IonApp, IonButton, IonButtons, IonContent, IonHeader, IonItem, IonLabel, IonList,
   IonSegment, IonSegmentButton, IonTitle, IonToggle, IonToolbar,
 } from '@ionic/angular';
-import { CalendarComponent, CalendarMode, NgCalendarModule, QueryMode, Step } from '@cxfreeze/ionic-calendar';
+import { CalendarComponent, CalendarMode, QueryMode, Step } from '@cxfreeze/ionic-calendar';
 
 interface DemoEvent {
   title: string;
@@ -26,7 +26,7 @@ interface DemoRange {
   templateUrl: './app.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    NgCalendarModule,
+    CalendarComponent,
     IonApp, IonHeader, IonToolbar, IonTitle, IonButtons, IonButton, IonContent,
     IonSegment, IonSegmentButton, IonLabel, IonToggle, IonList, IonItem,
   ],
