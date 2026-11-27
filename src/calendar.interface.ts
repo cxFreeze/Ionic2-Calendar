@@ -6,6 +6,12 @@ export interface IEvent  {
     startTime: Date;
     title: string;
     category?: string;
+    /**
+     * Displayed behind the other events in the week and day views (working hours, on-call duty,
+     * availability…): full cell width, not clickable, ignored by the month view. An all-day
+     * background event shades whole days.
+     */
+    background?: boolean;
 }
 
 export interface IRange {
@@ -24,6 +30,8 @@ export interface IDayView {
  */
 export interface IDayViewRow {
     events: IDisplayEvent[];
+    /** Background events starting in this cell. */
+    backgroundEvents: IDisplayEvent[];
     eventsGroupByCategory?: Map<string, IDisplayEvent[]>;
     time: Date;
 }
@@ -60,6 +68,8 @@ export interface IWeekViewDateRow {
 
 export interface IWeekViewRow {
     events: IDisplayEvent[];
+    /** Background events starting in this cell. */
+    backgroundEvents: IDisplayEvent[];
     time: Date;
 }
 
@@ -86,6 +96,8 @@ export type IView = IMonthView | IWeekView | IDayView;
 
 export interface ITimeSelected {
     events: IEvent[];
+    /** Week and day views: background events covering the selected slot. */
+    backgroundEvents?: IEvent[];
     selectedTime: Date;
     disabled: boolean;
     category?: string;

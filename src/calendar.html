@@ -42,6 +42,9 @@
 <ng-template #defaultNormalEventTemplate let-displayEvent="displayEvent">
   <div class="calendar-event-inner">{{displayEvent.event.title}}</div>
 </ng-template>
+<ng-template #defaultBackgroundEventTemplate let-displayEvent="displayEvent">
+  <div class="calendar-background-event-inner">{{displayEvent.event.title}}</div>
+</ng-template>
 <ng-template #defaultWeekViewAllDayEventSectionTemplate let-day="day" let-eventTemplate="eventTemplate">
   @if (day.events) {
     <div [ngClass]="{'calendar-event-wrap': day.events}"
@@ -114,6 +117,7 @@
         [weekviewHeaderTemplate]="weekviewHeaderTemplate()||defaultWeekviewHeaderTemplate"
         [weekviewAllDayEventTemplate]="weekviewAllDayEventTemplate()||defaultAllDayEventTemplate"
         [weekviewNormalEventTemplate]="weekviewNormalEventTemplate()||defaultNormalEventTemplate"
+        [weekviewBackgroundEventTemplate]="weekviewBackgroundEventTemplate()||defaultBackgroundEventTemplate"
         [weekviewAllDayEventSectionTemplate]="weekviewAllDayEventSectionTemplate()||defaultWeekViewAllDayEventSectionTemplate"
         [weekviewNormalEventSectionTemplate]="weekviewNormalEventSectionTemplate()||defaultNormalEventSectionTemplate"
         [weekviewInactiveAllDayEventSectionTemplate]="weekviewInactiveAllDayEventSectionTemplate()||defaultInactiveAllDayEventSectionTemplate"
@@ -133,6 +137,7 @@
         [dayviewCategoryItemTemplate]="dayviewCategoryItemTemplate()||defaultCategoryItemTemplate"
         [dayviewAllDayEventTemplate]="dayviewAllDayEventTemplate()||defaultAllDayEventTemplate"
         [dayviewNormalEventTemplate]="dayviewNormalEventTemplate()||defaultNormalEventTemplate"
+        [dayviewBackgroundEventTemplate]="dayviewBackgroundEventTemplate()||defaultBackgroundEventTemplate"
         [dayviewAllDayEventSectionTemplate]="dayviewAllDayEventSectionTemplate()||defaultDayViewAllDayEventSectionTemplate"
         [dayviewNormalEventSectionTemplate]="dayviewNormalEventSectionTemplate()||defaultNormalEventSectionTemplate"
         [dayviewInactiveAllDayEventSectionTemplate]="dayviewInactiveAllDayEventSectionTemplate()||defaultInactiveAllDayEventSectionTemplate"

@@ -528,3 +528,102 @@ describe('CalendarComponent – changes after the first render', () => {
     expect(text(monthCells(el)[0])).toBe('1');
   });
 });
+
+/** Day view with categories, to check how background events spread across category columns. */
+@Component({
+  imports: [CalendarComponent],
+  template: `
+    <calendar calendarMode="day" [currentDate]="currentDate" [eventSource]="events" [sliderOptions]="sliderOptions"
+      [dayviewShowCategoryView]="true" [dayviewCategorySource]="categories"></calendar>
+  `,
+})
+class CategoryHostComponent {
+  readonly currentDate = new Date(2026, 10, 26, 12);
+  readonly sliderOptions = { speed: 0 };
+  readonly categories = new Set(['Alice', 'Bob']);
+  readonly events: IEvent[] = [
+    { title: 'Office hours', startTime: new Date(2026, 10, 26, 9), endTime: new Date(2026, 10, 26, 17), allDay: false, background: true },
+    { title: 'Bob on call', startTime: new Date(2026, 10, 26, 18), endTime: new Date(2026, 10, 26, 22), allDay: false, background: true, category: 'Bob' },
+  ];
+}
+
+describe('CalendarComponent – background events', () => {
+  const background = (event: IEvent): IEvent => ({ ...event, background: true });
+  const activeRows = (el: HTMLElement) => {
+    const table = el.querySelector('td.calendar-cell[tappable]')!.closest('table')!;
+    return Array.from(table.querySelectorAll('tbody tr')).map((tr) => Array.from(tr.querySelectorAll<HTMLElement>('td.calendar-cell')));
+  };
+  const activeSlide = (el: HTMLElement) => el.querySelector('td.calendar-cell[tappable]')!.closest('.swiper-slide')!;
+  const backgroundBlocks = (cell: Element) => Array.from(cell.querySelectorAll<HTMLElement>('.calendar-background-event'));
+
+  it('week view draws them full width behind the events, without narrowing them', async () => {
+    const work = background(timed('Working hours', new Date(2026, 10, 26, 9), new Date(2026, 10, 26, 17)));
+    const meeting = timed('Meeting', new Date(2026, 10, 26, 10), new Date(2026, 10, 26, 11));
+    const { el } = await render({ mode: 'week', events: [work, meeting] });
+
+    const rows = activeRows(el);
+    const [block] = backgroundBlocks(rows[9][3]);
+    expect(text(block)).toBe('Working hours');
+    expect(block.style.height).toBe(`${8 * 37}px`);
+    expect(backgroundBlocks(activeSlide(el))).toHaveLength(1);
+
+    const event = rows[10][3].querySelector<HTMLElement>('.calendar-event')!;
+    expect(text(event)).toBe('Meeting');
+    expect(event.style.width).toBe('100%');
+  });
+
+  it('week view reports them on slot selection, apart from the events', async () => {
+    const work = background(timed('Working hours', new Date(2026, 10, 26, 9), new Date(2026, 10, 26, 17)));
+    const { el, host, fixture } = await render({ mode: 'week', events: [work] });
+
+    activeRows(el)[12][3].click();
+    await settle(fixture);
+    expect(host.timesSelected.at(-1)!.events).toEqual([]);
+    expect(host.timesSelected.at(-1)!.backgroundEvents).toEqual([work]);
+
+    activeRows(el)[18][3].click();
+    await settle(fixture);
+    expect(host.timesSelected.at(-1)!.backgroundEvents).toEqual([]);
+  });
+
+  it('an all-day background event shades the whole day column, not the all-day row', async () => {
+    const onCall = background(allDay('On call', 2026, 10, 24));
+    const { el } = await render({ mode: 'week', events: [onCall] });
+
+    const [block] = backgroundBlocks(activeRows(el)[0][1]);
+    expect(block.style.height).toBe(`${24 * 37}px`);
+    expect(activeSlide(el).querySelectorAll('.weekview-allday-content-table .calendar-event')).toHaveLength(0);
+    expect(activeSlide(el).querySelectorAll('th.weekview-header')[1].classList).not.toContain('weekview-with-event');
+  });
+
+  it('day view draws them and reports them on slot selection', async () => {
+    const work = background(timed('Working hours', new Date(2026, 10, 26, 9), new Date(2026, 10, 26, 12, 30)));
+    const { el, host, fixture } = await render({ mode: 'day', events: [work] });
+
+    const cells = Array.from(activeSlide(el).querySelectorAll<HTMLElement>('td.calendar-cell[tappable]'));
+    const [block] = backgroundBlocks(cells[9]);
+    expect(block.style.height).toBe(`${4 * 37}px`);
+
+    cells[11].click();
+    await settle(fixture);
+    expect(host.timesSelected.at(-1)!.backgroundEvents).toEqual([work]);
+  });
+
+  it('day category view shows uncategorized ones in every column, the others in their own', async () => {
+    TestBed.configureTestingModule({ imports: [CategoryHostComponent] });
+    const fixture = TestBed.createComponent(CategoryHostComponent);
+    const el = fixture.nativeElement as HTMLElement;
+    if (zoneLoaded) fixture.detectChanges();
+    await fixture.whenStable();
+
+    const rows = activeRows(el);
+    expect(rows[9].map((cell) => backgroundBlocks(cell).map(text))).toEqual([['Office hours'], ['Office hours']]);
+    expect(rows[18].map((cell) => backgroundBlocks(cell).map(text))).toEqual([[], ['Bob on call']]);
+  });
+
+  it('month view ignores them', async () => {
+    const { el } = await render({ events: [background(timed('Working hours', new Date(2026, 10, 17, 9), new Date(2026, 10, 17, 17)))] });
+
+    expect(el.querySelectorAll('td.monthview-primary-with-event, td.monthview-secondary-with-event')).toHaveLength(0);
+  });
+});

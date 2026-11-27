@@ -1,5 +1,5 @@
 import { effect, untracked } from '@angular/core';
-import type { CalendarMode, IDisplayEvent, IRange } from './calendar.interface';
+import type { CalendarMode, IDisplayEvent, IEvent, IRange } from './calendar.interface';
 
 export const ONE_HOUR = 3600000;
 export const ONE_DAY = 86400000;
@@ -46,6 +46,29 @@ export function toMidnightRange(range: IRange): IRange {
         return date;
     };
     return { startTime: toMidnight(range.startTime), endTime: toMidnight(range.endTime) };
+}
+
+/**
+ * The local-time span an event covers. All-day events are expressed in UTC midnights (see the
+ * README): they cover the matching local days, from midnight to midnight.
+ */
+export function localTimeSpan(event: IEvent): { startTime: Date; endTime: Date } {
+    if (!event.allDay) {
+        return { startTime: event.startTime, endTime: event.endTime };
+    }
+    const toLocalDay = (date: Date) => new Date(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
+    return { startTime: toLocalDay(event.startTime), endTime: toLocalDay(event.endTime) };
+}
+
+/** Background events of `eventSource` overlapping the slot [`start`, `end`). */
+export function backgroundEventsBetween(eventSource: readonly IEvent[] | undefined, start: Date, end: Date): IEvent[] {
+    return (eventSource ?? []).filter(event => {
+        if (!event.background) {
+            return false;
+        }
+        const span = localTimeSpan(event);
+        return span.startTime < end && span.endTime > start;
+    });
 }
 
 /** Slide holding the period `offset` steps away from the one shown on `currentIndex`. */

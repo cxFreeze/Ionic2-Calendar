@@ -45,6 +45,18 @@
                         {{hourColumnLabels()[i]}}
                       </td>
                       <td class="calendar-cell" tappable (click)="select(tm)">
+                        @if (tm.backgroundEvents.length) {
+                          <div class="calendar-background-event-layer">
+                            @for (displayEvent of tm.backgroundEvents; track $index) {
+                              <div class="calendar-background-event"
+                                [style.top.px]="37 * displayEvent.startOffset / hourParts()"
+                                [style.height.px]="37 * (displayEvent.endIndex - displayEvent.startIndex - (displayEvent.endOffset + displayEvent.startOffset) / hourParts())">
+                                <ng-template [ngTemplateOutlet]="dayviewBackgroundEventTemplate()" [ngTemplateOutletContext]="{displayEvent: displayEvent}">
+                                </ng-template>
+                              </div>
+                            }
+                          </div>
+                        }
                         <ng-template [ngTemplateOutlet]="dayviewNormalEventSectionTemplate()"
                           [ngTemplateOutletContext]="{tm:tm, hourParts: hourParts(), eventTemplate:dayviewNormalEventTemplate()}">
                         </ng-template>
@@ -136,17 +148,41 @@
                       </td>
                       @if (dayviewCategorySource()?.size === 0) {
                         <td class="calendar-cell" (click)="select(row)" tappable>
+                          @if (row.backgroundEvents.length) {
+                            <div class="calendar-background-event-layer">
+                              @for (displayEvent of row.backgroundEvents; track $index) {
+                                <div class="calendar-background-event"
+                                  [style.top.px]="37 * displayEvent.startOffset / hourParts()"
+                                  [style.height.px]="37 * (displayEvent.endIndex - displayEvent.startIndex - (displayEvent.endOffset + displayEvent.startOffset) / hourParts())">
+                                  <ng-template [ngTemplateOutlet]="dayviewBackgroundEventTemplate()" [ngTemplateOutletContext]="{displayEvent: displayEvent}">
+                                  </ng-template>
+                                </div>
+                              }
+                            </div>
+                          }
                           <ng-template [ngTemplateOutlet]="dayviewNormalEventSectionTemplate()"
-                            [ngTemplateOutletContext]="{tm: { events: [], time: row.time }, hourParts: hourParts(), eventTemplate: dayviewNormalEventTemplate()}">
+                            [ngTemplateOutletContext]="{tm: { events: [], backgroundEvents: row.backgroundEvents, time: row.time }, hourParts: hourParts(), eventTemplate: dayviewNormalEventTemplate()}">
                           </ng-template>
                         </td>
                       }
                       @for (category of dayviewCategorySource(); track category) {
                         <td class="calendar-cell" (click)="select(row, category)"
                           tappable>
+                          @if (backgroundEventsFor(row, category).length) {
+                            <div class="calendar-background-event-layer">
+                              @for (displayEvent of backgroundEventsFor(row, category); track $index) {
+                                <div class="calendar-background-event"
+                                  [style.top.px]="37 * displayEvent.startOffset / hourParts()"
+                                  [style.height.px]="37 * (displayEvent.endIndex - displayEvent.startIndex - (displayEvent.endOffset + displayEvent.startOffset) / hourParts())">
+                                  <ng-template [ngTemplateOutlet]="dayviewBackgroundEventTemplate()" [ngTemplateOutletContext]="{displayEvent: displayEvent}">
+                                  </ng-template>
+                                </div>
+                              }
+                            </div>
+                          }
                           <ng-template
                             [ngTemplateOutlet]="dayviewNormalEventSectionTemplate()"
-                            [ngTemplateOutletContext]="{tm: { events: row.eventsGroupByCategory?.get(category)!, time: row.time }, hourParts: hourParts(), category, eventTemplate: dayviewNormalEventTemplate()}">
+                            [ngTemplateOutletContext]="{tm: { events: row.eventsGroupByCategory?.get(category)!, backgroundEvents: backgroundEventsFor(row, category), time: row.time }, hourParts: hourParts(), category, eventTemplate: dayviewNormalEventTemplate()}">
                           </ng-template>
                         </td>
                       }
@@ -170,7 +206,7 @@
                       @if (dayviewCategorySource()?.size === 0) {
                         <td class="calendar-cell" (click)="select(row)" tappable>
                           <ng-template [ngTemplateOutlet]="dayviewInactiveNormalEventSectionTemplate()"
-                            [ngTemplateOutletContext]="{tm: { events: [], time: row.time }, hourParts: hourParts(), eventTemplate: dayviewNormalEventTemplate()}">
+                            [ngTemplateOutletContext]="{tm: { events: [], backgroundEvents: row.backgroundEvents, time: row.time }, hourParts: hourParts(), eventTemplate: dayviewNormalEventTemplate()}">
                           </ng-template>
                         </td>
                       }
@@ -179,7 +215,7 @@
                           tappable>
                           <ng-template
                             [ngTemplateOutlet]="dayviewInactiveNormalEventSectionTemplate()"
-                            [ngTemplateOutletContext]="{tm: { events: row.eventsGroupByCategory?.get(category)!, time: row.time }, hourParts: hourParts(), category, eventTemplate: dayviewNormalEventTemplate()}">
+                            [ngTemplateOutletContext]="{tm: { events: row.eventsGroupByCategory?.get(category)!, backgroundEvents: backgroundEventsFor(row, category), time: row.time }, hourParts: hourParts(), category, eventTemplate: dayviewNormalEventTemplate()}">
                           </ng-template>
                         </td>
                       }

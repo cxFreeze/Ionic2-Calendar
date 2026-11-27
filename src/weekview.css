@@ -198,3 +198,19 @@
     margin-right: 31px;
   }
 }
+
+/* Background events (working hours, availability…): full width, behind the other events, and
+   transparent to clicks so the time slot under them stays selectable. */
+.calendar-background-event-layer {
+  position: relative;
+  height: 0;
+}
+
+.calendar-background-event {
+  position: absolute;
+  left: 0;
+  right: 0;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+}

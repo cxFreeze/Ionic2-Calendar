@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, signal, viewChild } from '@angular/core';
 import {
   IonApp, IonButton, IonButtons, IonContent, IonHeader, IonItem, IonLabel, IonList,
   IonSegment, IonSegmentButton, IonTitle, IonToggle, IonToolbar,
@@ -10,6 +10,9 @@ interface DemoEvent {
   startTime: Date;
   endTime: Date;
   allDay: boolean;
+  background?: boolean;
+  /** Used by the custom background template of the demo. */
+  color?: string;
 }
 
 interface DemoRange {
@@ -42,7 +45,13 @@ export class App {
   readonly title = signal('');
   readonly lockSwipes = signal(false);
   readonly customMonthTemplate = signal(false);
+  readonly showBackgroundEvents = signal(true);
   readonly log = signal<string[]>([]);
+
+  /** Working hours and on-call days, displayed behind the events in the week and day views. */
+  private readonly backgroundEvents = createBackgroundEvents(new Date());
+  readonly displayedEvents = computed(() =>
+    this.showBackgroundEvents() ? [...this.backgroundEvents, ...this.eventSource()] : this.eventSource());
 
   setMode(value: unknown) {
     this.mode.set(value as CalendarMode);
@@ -89,8 +98,9 @@ export class App {
     this.write('onEventSelected', event.title);
   }
 
-  onTimeSelected(ev: { selectedTime: Date; events: unknown[]; disabled: boolean }) {
-    this.write('onTimeSelected', `${ev.selectedTime.toLocaleString()} (${ev.events.length} events${ev.disabled ? ', disabled' : ''})`);
+  onTimeSelected(ev: { selectedTime: Date; events: unknown[]; backgroundEvents?: DemoEvent[]; disabled: boolean }) {
+    const background = ev.backgroundEvents?.length ? `, during: ${ev.backgroundEvents.map(e => e.title).join(' + ')}` : '';
+    this.write('onTimeSelected', `${ev.selectedTime.toLocaleString()} (${ev.events.length} events${background}${ev.disabled ? ', disabled' : ''})`);
   }
 
   onTitleChanged(title: string) {
@@ -131,6 +141,36 @@ function createRandomEvents(around: Date, count: number, range?: DemoRange): Dem
         startTime,
         endTime: new Date(startTime.getTime() + duration * 60000),
         allDay: false,
+      });
+    }
+  }
+  return events;
+}
+
+/** Mon–Fri 9:00–18:00 working hours, and an all-day on-call shift every Saturday, ±2 months. */
+function createBackgroundEvents(around: Date): DemoEvent[] {
+  const events: DemoEvent[] = [];
+  for (let offset = -60; offset <= 60; offset++) {
+    const day = new Date(around.getFullYear(), around.getMonth(), around.getDate() + offset);
+    const weekday = day.getDay();
+    if (weekday >= 1 && weekday <= 5) {
+      events.push({
+        title: 'Working hours',
+        startTime: new Date(day.getFullYear(), day.getMonth(), day.getDate(), 9),
+        endTime: new Date(day.getFullYear(), day.getMonth(), day.getDate(), 18),
+        allDay: false,
+        background: true,
+        color: 'rgba(46, 160, 67, 0.15)',
+      });
+    } else if (weekday === 6) {
+      events.push({
+        title: 'On call',
+        // All-day events are expressed in UTC midnights.
+        startTime: new Date(Date.UTC(day.getFullYear(), day.getMonth(), day.getDate())),
+        endTime: new Date(Date.UTC(day.getFullYear(), day.getMonth(), day.getDate() + 1)),
+        allDay: true,
+        background: true,
+        color: 'rgba(219, 109, 40, 0.15)',
       });
     }
   }

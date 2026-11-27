@@ -38,9 +38,11 @@ import { CalendarService } from './calendar.service';
 import {
     ONE_HOUR,
     SLIDE_COUNT,
+    backgroundEventsBetween,
     buildAdjacentViews,
     compareEventByStartOffset,
     getAdjacentCalendarDate,
+    localTimeSpan,
     onChanges,
     placeEvents,
     replaceAt,
@@ -79,7 +81,7 @@ function createDateObjects(startTime: Date, startHour: number, endHour: number, 
             const time = new Date(startTime.getTime());
             time.setHours(hour, interval);
             time.setDate(currentDate);
-            rows.push({ time, events: [], eventsGroupByCategory: new Map() });
+            rows.push({ time, events: [], backgroundEvents: [], eventsGroupByCategory: new Map() });
         }
     }
     return rows;
@@ -94,7 +96,7 @@ export function fillDayView(view: IDayView, eventSource: readonly IEvent[] | und
                             options: TimeGridOptions, categories?: ReadonlySet<string>): IDayView {
     const { startHour, endHour, hourSegments, hourParts, rtl } = options,
         hourRange = (endHour - startHour) * hourSegments,
-        rows: IDayViewRow[] = view.rows.map(row => ({ ...row, events: [], eventsGroupByCategory: undefined })),
+        rows: IDayViewRow[] = view.rows.map(row => ({ ...row, events: [], backgroundEvents: [], eventsGroupByCategory: undefined })),
         allDayEvents: IDisplayAllDayEvent[] = [],
         startTime = range.startTime,
         endTime = range.endTime,
@@ -106,12 +108,14 @@ export function fillDayView(view: IDayView, eventSource: readonly IEvent[] | und
     let normalEventInRange = false;
 
     for (const event of eventSource ?? []) {
-        const eventStartTime = event.startTime,
-            eventEndTime = event.endTime;
+        const background = !!event.background,
+            // An all-day background event shades the whole day: it is laid out like a timed event.
+            allDay = event.allDay && !background,
+            { startTime: eventStartTime, endTime: eventEndTime } = background ? localTimeSpan(event) : event;
         let eventUTCStartTime: number,
             eventUTCEndTime: number;
 
-        if (event.allDay) {
+        if (allDay) {
             eventUTCStartTime = eventStartTime.getTime();
             eventUTCEndTime = eventEndTime.getTime();
         } else {
@@ -123,12 +127,10 @@ export function fillDayView(view: IDayView, eventSource: readonly IEvent[] | und
             continue;
         }
 
-        if (event.allDay) {
+        if (allDay) {
             allDayEvents.push({ event });
             continue;
         }
-
-        normalEventInRange = true;
 
         const timeDifferenceStart = eventUTCStartTime < utcStartTime ? 0 :
                 (eventStartTime.getHours() + eventStartTime.getMinutes() / 60) * hourSegments,
@@ -161,6 +163,13 @@ export function fillDayView(view: IDayView, eventSource: readonly IEvent[] | und
         if (startIndex < endIndex) {
             const displayEvent: IDisplayEvent = { event, startIndex, endIndex, startOffset, endOffset, position: 0 };
             const row = rows[startIndex];
+            if (background) {
+                // Full width behind the other events: kept out of the overlap layout.
+                displayEvent.overlapNumber = 1;
+                row.backgroundEvents.push(displayEvent);
+                continue;
+            }
+            normalEventInRange = true;
             row.events.push(displayEvent);
 
             if (categories && event.category) {
@@ -238,6 +247,7 @@ export class DayViewComponent implements OnInit {
     readonly dayviewCategoryItemTemplate = input.required<TemplateRef<IDayViewCategoryItemTemplateContext>>();
     readonly dayviewAllDayEventTemplate = input.required<TemplateRef<IDisplayAllDayEventTemplateContext>>();
     readonly dayviewNormalEventTemplate = input.required<TemplateRef<IDisplayEventTemplateContext>>();
+    readonly dayviewBackgroundEventTemplate = input.required<TemplateRef<IDisplayEventTemplateContext>>();
     readonly dayviewAllDayEventSectionTemplate = input.required<TemplateRef<IDayViewAllDayEventSectionTemplateContext>>();
     readonly dayviewNormalEventSectionTemplate = input.required<TemplateRef<IDayViewNormalEventSectionTemplateContext>>();
     readonly dayviewInactiveAllDayEventSectionTemplate = input.required<TemplateRef<IDayViewAllDayEventSectionTemplateContext>>();
@@ -460,14 +470,24 @@ export class DayViewComponent implements OnInit {
         const selectedTime = row.time,
             events = category ? row.eventsGroupByCategory?.get(category) ?? [] : row.events;
 
+        const slotEnd = new Date(selectedTime.getTime() + ONE_HOUR / this.hourSegments()),
+            backgroundEvents = backgroundEventsBetween(this.eventSource(), selectedTime, slotEnd)
+                .filter(event => !category || !event.category || event.category === category);
+
         this.onTimeSelected.emit({
             selectedTime,
             category,
             events: events.map(e => e.event),
+            backgroundEvents,
             disabled: this.markDisabled()?.(selectedTime) ?? false
         });
     }
 
+
+    /** Background events shown in a category column: those of that category and those without one. */
+    backgroundEventsFor(row: IDayViewRow, category: string): IDisplayEvent[] {
+        return row.backgroundEvents.filter(displayEvent => !displayEvent.event.category || displayEvent.event.category === category);
+    }
 
     setScrollPosition(scrollPosition: number) {
         this.initScrollPosition.set(scrollPosition);

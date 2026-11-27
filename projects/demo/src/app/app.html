@@ -25,8 +25,13 @@
       }
     </ng-template>
 
+    <!-- Custom background event: colour taken from the event itself. -->
+    <ng-template #coloredBackground let-displayEvent="displayEvent">
+      <div class="demo-background-event" [style.background-color]="displayEvent.event.color">{{ displayEvent.event.title }}</div>
+    </ng-template>
+
     <calendar
-      [eventSource]="eventSource()"
+      [eventSource]="displayedEvents()"
       [calendarMode]="mode()"
       [currentDate]="currentDate()"
       [queryMode]="queryMode()"
@@ -37,6 +42,8 @@
       [lockSwipes]="lockSwipes()"
       [markDisabled]="markDisabled"
       [monthviewDisplayEventTemplate]="customMonthTemplate() ? customMonthCell : undefined"
+      [weekviewBackgroundEventTemplate]="coloredBackground"
+      [dayviewBackgroundEventTemplate]="coloredBackground"
       (onCurrentDateChanged)="onCurrentDateChanged($event)"
       (onRangeChanged)="onRangeChanged($event)"
       (onEventSelected)="onEventSelected($event)"
@@ -54,6 +61,9 @@
       </ion-item>
       <ion-item>
         <ion-toggle [checked]="lockSwipes()" (ionChange)="lockSwipes.set($event.detail.checked)">Lock swipes</ion-toggle>
+      </ion-item>
+      <ion-item>
+        <ion-toggle [checked]="showBackgroundEvents()" (ionChange)="showBackgroundEvents.set($event.detail.checked)">Background events (working hours, on call)</ion-toggle>
       </ion-item>
       <ion-item>
         <ion-toggle [checked]="customMonthTemplate()" (ionChange)="customMonthTemplate.set($event.detail.checked)">Custom month cell template</ion-toggle>

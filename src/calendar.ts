@@ -88,9 +88,13 @@ export class CalendarComponent implements OnInit {
     readonly weekviewHeaderTemplate = input<TemplateRef<IDisplayWeekViewHeader>>();
     readonly weekviewAllDayEventTemplate = input<TemplateRef<IDisplayAllDayEventTemplateContext>>();
     readonly weekviewNormalEventTemplate = input<TemplateRef<IDisplayEventTemplateContext>>();
+    /** Content of a background event (`IEvent.background`); a tinted block with the title by default. */
+    readonly weekviewBackgroundEventTemplate = input<TemplateRef<IDisplayEventTemplateContext>>();
     readonly dayviewCategoryItemTemplate = input<TemplateRef<IDayViewCategoryItemTemplateContext>>();
     readonly dayviewAllDayEventTemplate = input<TemplateRef<IDisplayAllDayEventTemplateContext>>();
     readonly dayviewNormalEventTemplate = input<TemplateRef<IDisplayEventTemplateContext>>();
+    /** Content of a background event (`IEvent.background`); a tinted block with the title by default. */
+    readonly dayviewBackgroundEventTemplate = input<TemplateRef<IDisplayEventTemplateContext>>();
     readonly weekviewAllDayEventSectionTemplate = input<TemplateRef<IWeekViewAllDayEventSectionTemplateContext>>();
     readonly weekviewNormalEventSectionTemplate = input<TemplateRef<IWeekViewNormalEventSectionTemplateContext>>();
     readonly dayviewAllDayEventSectionTemplate = input<TemplateRef<IDayViewAllDayEventSectionTemplateContext>>();

@@ -50,6 +50,18 @@
                       @for (tm of row; track $index) {
                         <td class="calendar-cell" tappable
                           (click)="select(tm.time, tm.events)">
+                          @if (tm.backgroundEvents.length) {
+                            <div class="calendar-background-event-layer">
+                              @for (displayEvent of tm.backgroundEvents; track $index) {
+                                <div class="calendar-background-event"
+                                  [style.top.px]="37 * displayEvent.startOffset / hourParts()"
+                                  [style.height.px]="37 * (displayEvent.endIndex - displayEvent.startIndex - (displayEvent.endOffset + displayEvent.startOffset) / hourParts())">
+                                  <ng-template [ngTemplateOutlet]="weekviewBackgroundEventTemplate()" [ngTemplateOutletContext]="{displayEvent: displayEvent}">
+                                  </ng-template>
+                                </div>
+                              }
+                            </div>
+                          }
                           @if (tm.events) {
                             <div [ngClass]="{'calendar-event-wrap': tm.events}">
                               <ng-template [ngTemplateOutlet]="weekviewNormalEventSectionTemplate()"

@@ -39,11 +39,13 @@ import {
     ONE_DAY,
     ONE_HOUR,
     SLIDE_COUNT,
+    backgroundEventsBetween,
     buildAdjacentViews,
     calculatePosition,
     compareEventByStartOffset,
     dayDifference,
     getAdjacentCalendarDate,
+    localTimeSpan,
     onChanges,
     placeEvents,
     replaceAt,
@@ -99,7 +101,7 @@ function createDateObjects(startTime: Date, startHour: number, endHour: number, 
                 const time = new Date(startTime.getTime());
                 time.setHours(hour, interval);
                 time.setDate(currentDate + day);
-                row.push({ events: [], time });
+                row.push({ events: [], backgroundEvents: [], time });
             }
             times.push(row);
         }
@@ -114,7 +116,7 @@ function createDateObjects(startTime: Date, startHour: number, endHour: number, 
 export function fillWeekView(view: IWeekView, eventSource: readonly IEvent[] | undefined, range: IRange, options: TimeGridOptions): IWeekView {
     const { startHour, endHour, hourSegments, hourParts, rtl } = options,
         hourRange = (endHour - startHour) * hourSegments,
-        rows: IWeekViewRow[][] = view.rows.map(row => row.map(cell => ({ ...cell, events: [] }))),
+        rows: IWeekViewRow[][] = view.rows.map(row => row.map(cell => ({ ...cell, events: [], backgroundEvents: [] }))),
         dates: IWeekViewDateRow[] = view.dates.map(date => ({ ...date, events: [], hasEvent: false })),
         startTime = range.startTime,
         endTime = range.endTime,
@@ -129,13 +131,15 @@ export function fillWeekView(view: IWeekView, eventSource: readonly IEvent[] | u
         normalEventInRange = false;
 
     for (const event of eventSource ?? []) {
-        const eventStartTime = event.startTime,
-            eventEndTime = event.endTime;
+        const background = !!event.background,
+            // An all-day background event shades whole days: it is laid out like a timed event.
+            allDay = event.allDay && !background,
+            { startTime: eventStartTime, endTime: eventEndTime } = background ? localTimeSpan(event) : event;
 
         let eventUTCStartTime: number,
             eventUTCEndTime: number;
 
-        if (event.allDay) {
+        if (allDay) {
             eventUTCStartTime = eventStartTime.getTime();
             eventUTCEndTime = eventEndTime.getTime();
         } else {
@@ -147,7 +151,7 @@ export function fillWeekView(view: IWeekView, eventSource: readonly IEvent[] | u
             continue;
         }
 
-        if (event.allDay) {
+        if (allDay) {
             allDayEventInRange = true;
 
             const allDayStartIndex = eventUTCStartTime <= utcStartTime ? 0 : Math.round((eventUTCStartTime - utcStartTime) / ONE_DAY),
@@ -163,7 +167,7 @@ export function fillWeekView(view: IWeekView, eventSource: readonly IEvent[] | u
             });
             dates[allDayStartIndex].hasEvent = true;
         } else {
-            normalEventInRange = true;
+            normalEventInRange ||= !background;
 
             let timeDifferenceStart: number;
             if (eventUTCStartTime < utcStartTime) {
@@ -225,15 +229,22 @@ export function fillWeekView(view: IWeekView, eventSource: readonly IEvent[] | u
                 endRowIndex -= rangeStartRowIndex;
 
                 if (startRowIndex < endRowIndex) {
-                    rows[startRowIndex][dayIndex].events.push({
+                    const displayEvent: IDisplayEvent = {
                         event,
                         startIndex: startRowIndex,
                         endIndex: endRowIndex,
                         startOffset,
                         endOffset,
                         position: 0
-                    });
-                    dates[dayIndex].hasEvent = true;
+                    };
+                    if (background) {
+                        // Full width behind the other events: kept out of the overlap layout.
+                        displayEvent.overlapNumber = 1;
+                        rows[startRowIndex][dayIndex].backgroundEvents.push(displayEvent);
+                    } else {
+                        rows[startRowIndex][dayIndex].events.push(displayEvent);
+                        dates[dayIndex].hasEvent = true;
+                    }
                 }
                 startRowIndex = 0;
                 startOffset = 0;
@@ -282,6 +293,7 @@ export class WeekViewComponent implements OnInit {
     readonly weekviewHeaderTemplate = input.required<TemplateRef<IDisplayWeekViewHeader>>();
     readonly weekviewAllDayEventTemplate = input.required<TemplateRef<IDisplayAllDayEventTemplateContext>>();
     readonly weekviewNormalEventTemplate = input.required<TemplateRef<IDisplayEventTemplateContext>>();
+    readonly weekviewBackgroundEventTemplate = input.required<TemplateRef<IDisplayEventTemplateContext>>();
     readonly weekviewAllDayEventSectionTemplate = input.required<TemplateRef<IWeekViewAllDayEventSectionTemplateContext>>();
     readonly weekviewNormalEventSectionTemplate = input.required<TemplateRef<IWeekViewNormalEventSectionTemplateContext>>();
     readonly weekviewInactiveAllDayEventSectionTemplate = input.required<TemplateRef<IWeekViewAllDayEventSectionTemplateContext>>();
@@ -548,9 +560,11 @@ export class WeekViewComponent implements OnInit {
     }
 
     select(selectedTime: Date, events: IDisplayEvent[]) {
+        const slotEnd = new Date(selectedTime.getTime() + ONE_HOUR / this.hourSegments());
         this.onTimeSelected.emit({
             selectedTime,
             events: events.map(e => e.event),
+            backgroundEvents: backgroundEventsBetween(this.eventSource(), selectedTime, slotEnd),
             disabled: this.markDisabled()?.(selectedTime) ?? false
         });
     }

@@ -75,6 +75,10 @@ export function fillMonthView(view: IMonthView, eventSource: readonly IEvent[] |
         eps = 0.0006;
 
     for (const event of eventSource ?? []) {
+        // Background events (working hours, availability…) only exist in the week and day views.
+        if (event.background) {
+            continue;
+        }
         const eventStartTime = event.startTime,
             eventEndTime = event.endTime;
 
