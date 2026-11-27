@@ -146,7 +146,7 @@
                           tappable>
                           <ng-template
                             [ngTemplateOutlet]="dayviewNormalEventSectionTemplate()"
-                            [ngTemplateOutletContext]="{tm: { events: $safeNavigationMigration(row.eventsGroupByCategory?.get(category))!, time: row.time }, hourParts: hourParts(), category, eventTemplate: dayviewNormalEventTemplate()}">
+                            [ngTemplateOutletContext]="{tm: { events: row.eventsGroupByCategory?.get(category)!, time: row.time }, hourParts: hourParts(), category, eventTemplate: dayviewNormalEventTemplate()}">
                           </ng-template>
                         </td>
                       }
@@ -179,7 +179,7 @@
                           tappable>
                           <ng-template
                             [ngTemplateOutlet]="dayviewInactiveNormalEventSectionTemplate()"
-                            [ngTemplateOutletContext]="{tm: { events: $safeNavigationMigration(row.eventsGroupByCategory?.get(category))!, time: row.time }, hourParts: hourParts(), category, eventTemplate: dayviewNormalEventTemplate()}">
+                            [ngTemplateOutletContext]="{tm: { events: row.eventsGroupByCategory?.get(category)!, time: row.time }, hourParts: hourParts(), category, eventTemplate: dayviewNormalEventTemplate()}">
                           </ng-template>
                         </td>
                       }

@@ -1,4 +1,4 @@
-import { DatePipe, NgClass, NgStyle, NgTemplateOutlet } from '@angular/common';
+import { formatDate, NgClass, NgStyle, NgTemplateOutlet } from '@angular/common';
 import {
     Component,
     DestroyRef,
@@ -26,7 +26,9 @@ import type {
     IDayViewNormalEventSectionTemplateContext,
     IDayViewRow,
     IDisplayAllDayEvent,
+    IDisplayAllDayEventTemplateContext,
     IDisplayEvent,
+    IDisplayEventTemplateContext,
     IEvent,
     IRange,
     ITimeSelected,
@@ -44,7 +46,7 @@ import {
     replaceAt,
     toMidnightRange
 } from './calendar.utils';
-import { initPositionScrollComponent } from './init-position-scroll';
+import { InitPositionScrollComponent } from './init-position-scroll';
 import type { TimeGridOptions } from './weekview';
 
 /** The day containing `currentDate`, from noon to noon (noon: no DST problem). */
@@ -221,7 +223,7 @@ export function fillDayView(view: IDayView, eventSource: readonly IEvent[] | und
 
 @Component({
     selector: 'dayview',
-    imports: [NgClass, NgStyle, NgTemplateOutlet, initPositionScrollComponent],
+    imports: [NgClass, NgStyle, NgTemplateOutlet, InitPositionScrollComponent],
     templateUrl: './dayview.html',
     styleUrls: ['./dayview.css'],
     encapsulation: ViewEncapsulation.None,
@@ -234,8 +236,8 @@ export class DayViewComponent implements OnInit {
     private slider?: Swiper;
 
     readonly dayviewCategoryItemTemplate = input.required<TemplateRef<IDayViewCategoryItemTemplateContext>>();
-    readonly dayviewAllDayEventTemplate = input.required<TemplateRef<IDisplayAllDayEvent>>();
-    readonly dayviewNormalEventTemplate = input.required<TemplateRef<IDisplayEvent>>();
+    readonly dayviewAllDayEventTemplate = input.required<TemplateRef<IDisplayAllDayEventTemplateContext>>();
+    readonly dayviewNormalEventTemplate = input.required<TemplateRef<IDisplayEventTemplateContext>>();
     readonly dayviewAllDayEventSectionTemplate = input.required<TemplateRef<IDayViewAllDayEventSectionTemplateContext>>();
     readonly dayviewNormalEventSectionTemplate = input.required<TemplateRef<IDayViewNormalEventSectionTemplateContext>>();
     readonly dayviewInactiveAllDayEventSectionTemplate = input.required<TemplateRef<IDayViewAllDayEventSectionTemplateContext>>();
@@ -264,7 +266,6 @@ export class DayViewComponent implements OnInit {
     readonly dayviewShowCategoryView = input(false);
 
     readonly onRangeChanged = output<IRange>();
-    readonly onEventSelected = output<IEvent>();
     readonly onTimeSelected = output<ITimeSelected>();
     readonly onTitleChanged = output<string>();
 
@@ -281,9 +282,9 @@ export class DayViewComponent implements OnInit {
         if (custom) {
             return custom;
         }
-        const datePipe = new DatePipe(this.locale()),
-            format = this.formatDayTitle();
-        return (date: Date) => datePipe.transform(date, format) || '';
+        const locale = this.locale(),
+            format = this.formatDayTitle() || 'mediumDate';
+        return (date: Date) => formatDate(date, format, locale);
     });
 
     private readonly formatHourColumnLabel = computed(() => {
@@ -291,9 +292,9 @@ export class DayViewComponent implements OnInit {
         if (custom) {
             return custom;
         }
-        const datePipe = new DatePipe(this.locale()),
-            format = this.formatHourColumn();
-        return (date: Date) => datePipe.transform(date, format) || '';
+        const locale = this.locale(),
+            format = this.formatHourColumn() || 'mediumDate';
+        return (date: Date) => formatDate(date, format, locale);
     });
 
     readonly hourColumnLabels = computed(() => {
@@ -467,9 +468,6 @@ export class DayViewComponent implements OnInit {
         });
     }
 
-    eventSelected(event: IEvent) {
-        this.onEventSelected.emit(event);
-    }
 
     setScrollPosition(scrollPosition: number) {
         this.initScrollPosition.set(scrollPosition);

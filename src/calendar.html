@@ -22,7 +22,7 @@
           }
         </ion-item>
       }
-      @if (selectedDate?.events.length==0) {
+      @if (selectedDate?.events.length === 0) {
         <ion-item>
           <div class="no-events-label">{{noEventsLabel}}</div>
         </ion-item>
@@ -47,8 +47,9 @@
     <div [ngClass]="{'calendar-event-wrap': day.events}"
       [ngStyle]="{height: 25*day.events.length+'px'}">
       @for (displayEvent of day.events; track $index) {
-        <div class="calendar-event" tappable
-          (click)="eventSelected(displayEvent.event)"
+        <div class="calendar-event" tappable role="button" tabindex="0"
+          (click)="eventSelected(displayEvent.event)" (keydown.enter)="eventSelected(displayEvent.event)"
+          (keydown.space)="$event.preventDefault(); eventSelected(displayEvent.event)"
           [ngStyle]="{top: 25*displayEvent.position+'px', width: 100*(displayEvent.endIndex-displayEvent.startIndex)+'%', height: '25px'}">
           <ng-template [ngTemplateOutlet]="eventTemplate" [ngTemplateOutletContext]="{displayEvent:displayEvent}">
           </ng-template>
@@ -60,8 +61,9 @@
 <ng-template #defaultDayViewAllDayEventSectionTemplate let-allDayEvents="allDayEvents"
   let-eventTemplate="eventTemplate">
   @for (displayEvent of allDayEvents; track $index; let eventIndex = $index) {
-    <div class="calendar-event" tappable
-      (click)="eventSelected(displayEvent.event)" [ngStyle]="{top: 25*eventIndex+'px',width: '100%',height:'25px'}">
+    <div class="calendar-event" tappable role="button" tabindex="0"
+      (click)="eventSelected(displayEvent.event)" (keydown.enter)="eventSelected(displayEvent.event)"
+      (keydown.space)="$event.preventDefault(); eventSelected(displayEvent.event)" [ngStyle]="{top: 25*eventIndex+'px',width: '100%',height:'25px'}">
       <ng-template [ngTemplateOutlet]="eventTemplate" [ngTemplateOutletContext]="{displayEvent:displayEvent}">
       </ng-template>
     </div>
@@ -71,8 +73,9 @@
   @if (tm.events) {
     <div [ngClass]="{'calendar-event-wrap': tm.events}">
       @for (displayEvent of tm.events; track $index) {
-        <div class="calendar-event" tappable
-          (click)="eventSelected(displayEvent.event)"
+        <div class="calendar-event" tappable role="button" tabindex="0"
+          (click)="eventSelected(displayEvent.event)" (keydown.enter)="eventSelected(displayEvent.event)"
+          (keydown.space)="$event.preventDefault(); eventSelected(displayEvent.event)"
           [ngStyle]="{top: (37*displayEvent.startOffset/hourParts)+'px',left: 100/displayEvent.overlapNumber*displayEvent.position+'%', width: 100/displayEvent.overlapNumber+'%', height: 37*(displayEvent.endIndex -displayEvent.startIndex - (displayEvent.endOffset + displayEvent.startOffset)/hourParts)+'px'}">
           <ng-template [ngTemplateOutlet]="eventTemplate" [ngTemplateOutletContext]="{displayEvent:displayEvent}">
           </ng-template>
@@ -98,7 +101,7 @@
         [monthviewEventDetailTemplate]="monthviewEventDetailTemplate()||monthviewDefaultEventDetailTemplate"
         [locale]="effectiveLocale()" [dateFormatter]="dateFormatter()" [dir]="dir()" [lockSwipeToPrev]="lockSwipeToPrev()"
         [lockSwipeToNext]="lockSwipeToNext()" [lockSwipes]="lockSwipes()" [sliderOptions]="sliderOptions()"
-        (onRangeChanged)="rangeChanged($event)" (onEventSelected)="eventSelected($event)"
+        (onRangeChanged)="rangeChanged($event)"
         (onTimeSelected)="timeSelected($event)" (onTitleChanged)="titleChanged($event)">
       </monthview>
     }
@@ -119,7 +122,7 @@
         [preserveScrollPosition]="preserveScrollPosition()" [lockSwipeToPrev]="lockSwipeToPrev()"
         [lockSwipeToNext]="lockSwipeToNext()" [lockSwipes]="lockSwipes()" [startHour]="startHour()" [endHour]="endHour()"
         [sliderOptions]="sliderOptions()" (onRangeChanged)="rangeChanged($event)"
-        (onEventSelected)="eventSelected($event)" (onDayHeaderSelected)="daySelected($event)"
+        (onDayHeaderSelected)="daySelected($event)"
         (onTimeSelected)="timeSelected($event)" (onTitleChanged)="titleChanged($event)">
       </weekview>
     }
@@ -139,7 +142,7 @@
         [lockSwipeToNext]="lockSwipeToNext()" [lockSwipes]="lockSwipes()" [startHour]="startHour()" [endHour]="endHour()"
         [sliderOptions]="sliderOptions()" [dayviewCategorySource]="dayviewCategorySource()"
         [dayviewShowCategoryView]="dayviewShowCategoryView()" (onRangeChanged)="rangeChanged($event)"
-        (onEventSelected)="eventSelected($event)" (onTimeSelected)="timeSelected($event)"
+        (onTimeSelected)="timeSelected($event)"
         (onTitleChanged)="titleChanged($event)">
       </dayview>
     }

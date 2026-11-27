@@ -31,8 +31,6 @@ module.exports = defineConfig([
     rules: {
       // The library is zoneless-ready: every component must stay OnPush (the Angular 22 default).
       '@angular-eslint/prefer-on-push-component-change-detection': 'error',
-      // `IView` is an empty marker interface of the public typings, reworked in phase 5.
-      '@typescript-eslint/no-empty-object-type': 'warn',
     },
   },
   {
@@ -45,14 +43,5 @@ module.exports = defineConfig([
     files: ['**/*.html'],
     extends: [angular.configs.templateRecommended, angular.configs.templateAccessibility],
     rules: {},
-  },
-  {
-    // Existing template debt in the library (default event templates use clickable divs).
-    files: ['src/**/*.html'],
-    rules: {
-      '@angular-eslint/template/eqeqeq': 'warn',
-      '@angular-eslint/template/click-events-have-key-events': 'warn',
-      '@angular-eslint/template/interactive-supports-focus': 'warn',
-    },
   },
 ]);

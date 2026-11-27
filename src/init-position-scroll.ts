@@ -27,7 +27,7 @@ import {
     `],
     encapsulation: ViewEncapsulation.None
 })
-export class initPositionScrollComponent {
+export class InitPositionScrollComponent {
     readonly initPosition = input<number>();
     readonly emitEvent = input(false);
     readonly onScroll = output<number>();

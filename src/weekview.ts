@@ -1,4 +1,4 @@
-import { DatePipe, NgClass, NgTemplateOutlet } from '@angular/common';
+import { formatDate, NgClass, NgTemplateOutlet } from '@angular/common';
 import {
     Component,
     DestroyRef,
@@ -20,8 +20,9 @@ import { SwiperOptions } from 'swiper/types';
 
 import type {
     IDateFormatter,
-    IDisplayAllDayEvent,
+    IDisplayAllDayEventTemplateContext,
     IDisplayEvent,
+    IDisplayEventTemplateContext,
     IDisplayWeekViewHeader,
     IEvent,
     IRange,
@@ -48,7 +49,7 @@ import {
     replaceAt,
     toMidnightRange
 } from './calendar.utils';
-import { initPositionScrollComponent } from './init-position-scroll';
+import { InitPositionScrollComponent } from './init-position-scroll';
 
 /** Settings of the hour grid shared by the week and day views. */
 export interface TimeGridOptions {
@@ -266,7 +267,7 @@ export function fillWeekView(view: IWeekView, eventSource: readonly IEvent[] | u
 
 @Component({
     selector: 'weekview',
-    imports: [NgClass, NgTemplateOutlet, initPositionScrollComponent],
+    imports: [NgClass, NgTemplateOutlet, InitPositionScrollComponent],
     templateUrl: './weekview.html',
     styleUrls: ['./weekview.css'],
     encapsulation: ViewEncapsulation.None,
@@ -279,8 +280,8 @@ export class WeekViewComponent implements OnInit {
     private slider?: Swiper;
 
     readonly weekviewHeaderTemplate = input.required<TemplateRef<IDisplayWeekViewHeader>>();
-    readonly weekviewAllDayEventTemplate = input.required<TemplateRef<IDisplayAllDayEvent>>();
-    readonly weekviewNormalEventTemplate = input.required<TemplateRef<IDisplayEvent>>();
+    readonly weekviewAllDayEventTemplate = input.required<TemplateRef<IDisplayAllDayEventTemplateContext>>();
+    readonly weekviewNormalEventTemplate = input.required<TemplateRef<IDisplayEventTemplateContext>>();
     readonly weekviewAllDayEventSectionTemplate = input.required<TemplateRef<IWeekViewAllDayEventSectionTemplateContext>>();
     readonly weekviewNormalEventSectionTemplate = input.required<TemplateRef<IWeekViewNormalEventSectionTemplateContext>>();
     readonly weekviewInactiveAllDayEventSectionTemplate = input.required<TemplateRef<IWeekViewAllDayEventSectionTemplateContext>>();
@@ -310,7 +311,6 @@ export class WeekViewComponent implements OnInit {
     readonly hourSegments = input.required<number>();
 
     readonly onRangeChanged = output<IRange>();
-    readonly onEventSelected = output<IEvent>();
     readonly onTimeSelected = output<ITimeSelected>();
     readonly onDayHeaderSelected = output<ITimeSelected>();
     readonly onTitleChanged = output<string>();
@@ -328,9 +328,9 @@ export class WeekViewComponent implements OnInit {
         if (custom) {
             return custom;
         }
-        const datePipe = new DatePipe(this.locale()),
-            format = this.formatWeekViewDayHeader();
-        return (date: Date) => datePipe.transform(date, format) || '';
+        const locale = this.locale(),
+            format = this.formatWeekViewDayHeader() || 'mediumDate';
+        return (date: Date) => formatDate(date, format, locale);
     });
 
     private readonly formatTitle = computed(() => {
@@ -338,9 +338,9 @@ export class WeekViewComponent implements OnInit {
         if (custom) {
             return custom;
         }
-        const datePipe = new DatePipe(this.locale()),
-            format = this.formatWeekTitle();
-        return (date: Date) => datePipe.transform(date, format) || '';
+        const locale = this.locale(),
+            format = this.formatWeekTitle() || 'mediumDate';
+        return (date: Date) => formatDate(date, format, locale);
     });
 
     private readonly formatHourColumnLabel = computed(() => {
@@ -348,9 +348,9 @@ export class WeekViewComponent implements OnInit {
         if (custom) {
             return custom;
         }
-        const datePipe = new DatePipe(this.locale()),
-            format = this.formatHourColumn();
-        return (date: Date) => datePipe.transform(date, format) || '';
+        const locale = this.locale(),
+            format = this.formatHourColumn() || 'mediumDate';
+        return (date: Date) => formatDate(date, format, locale);
     });
 
     readonly hourColumnLabels = computed(() => {
@@ -590,9 +590,6 @@ export class WeekViewComponent implements OnInit {
         });
     }
 
-    eventSelected(event: IEvent) {
-        this.onEventSelected.emit(event);
-    }
 
     setScrollPosition(scrollPosition: number) {
         this.initScrollPosition.set(scrollPosition);

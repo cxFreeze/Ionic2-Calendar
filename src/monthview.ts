@@ -13,7 +13,7 @@ import {
     signal,
     viewChild
 } from '@angular/core';
-import { DatePipe, NgClass, NgTemplateOutlet } from '@angular/common';
+import { formatDate, NgClass, NgTemplateOutlet } from '@angular/common';
 import { Swiper } from 'swiper';
 import { SwiperOptions } from 'swiper/types';
 
@@ -22,6 +22,7 @@ import type {
     IEvent,
     IMonthView,
     IMonthViewDisplayEventTemplateContext,
+    IMonthViewEventDetailTemplateContext,
     IMonthViewRow,
     IRange,
     ITimeSelected,
@@ -122,7 +123,7 @@ export class MonthViewComponent implements OnInit {
 
     readonly monthviewDisplayEventTemplate = input.required<TemplateRef<IMonthViewDisplayEventTemplateContext>>();
     readonly monthviewInactiveDisplayEventTemplate = input.required<TemplateRef<IMonthViewDisplayEventTemplateContext>>();
-    readonly monthviewEventDetailTemplate = input.required<TemplateRef<IMonthViewDisplayEventTemplateContext>>();
+    readonly monthviewEventDetailTemplate = input.required<TemplateRef<IMonthViewEventDetailTemplateContext>>();
 
     readonly formatDay = input<string>();
     readonly formatDayHeader = input<string>();
@@ -130,8 +131,8 @@ export class MonthViewComponent implements OnInit {
     readonly eventSource = input<IEvent[]>();
     readonly queryMode = input<QueryMode>('local');
     readonly startingDayMonth = input(0);
-    readonly showEventDetail = input<boolean>();
-    readonly noEventsLabel = input<string>();
+    readonly showEventDetail = input(true);
+    readonly noEventsLabel = input('');
     readonly autoSelect = input(true);
     readonly markDisabled = input<(date: Date) => boolean>();
     readonly locale = input.required<string>();
@@ -143,7 +144,6 @@ export class MonthViewComponent implements OnInit {
     readonly sliderOptions = input<SwiperOptions>();
 
     readonly onRangeChanged = output<IRange>();
-    readonly onEventSelected = output<IEvent>();
     readonly onTimeSelected = output<ITimeSelected>();
     readonly onTitleChanged = output<string>();
 
@@ -165,9 +165,9 @@ export class MonthViewComponent implements OnInit {
         if (custom) {
             return custom;
         }
-        const datePipe = new DatePipe('en-US'),
-            format = this.formatDay();
-        return (date: Date) => datePipe.transform(date, format) || '';
+        const locale = 'en-US',
+            format = this.formatDay() || 'mediumDate';
+        return (date: Date) => formatDate(date, format, locale);
     });
 
     private readonly formatDayHeaderLabel = computed(() => {
@@ -175,9 +175,9 @@ export class MonthViewComponent implements OnInit {
         if (custom) {
             return custom;
         }
-        const datePipe = new DatePipe(this.locale()),
-            format = this.formatDayHeader();
-        return (date: Date) => datePipe.transform(date, format) || '';
+        const locale = this.locale(),
+            format = this.formatDayHeader() || 'mediumDate';
+        return (date: Date) => formatDate(date, format, locale);
     });
 
     private readonly formatTitle = computed(() => {
@@ -185,9 +185,9 @@ export class MonthViewComponent implements OnInit {
         if (custom) {
             return custom;
         }
-        const datePipe = new DatePipe(this.locale()),
-            format = this.formatMonthTitle();
-        return (date: Date) => datePipe.transform(date, format) || '';
+        const locale = this.locale(),
+            format = this.formatMonthTitle() || 'mediumDate';
+        return (date: Date) => formatDate(date, format, locale);
     });
 
     constructor() {
@@ -437,7 +437,4 @@ export class MonthViewComponent implements OnInit {
         return { ...view, dates };
     }
 
-    eventSelected(event: IEvent) {
-        this.onEventSelected.emit(event);
-    }
 }

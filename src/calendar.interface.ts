@@ -13,9 +13,7 @@ export interface IRange {
     endTime: Date;
 }
 
-export interface IView {}
-
-export interface IDayView extends IView {
+export interface IDayView {
     allDayEvents: IDisplayAllDayEvent[];
     rows: IDayViewRow[];
     categorizedAllDayEventsMap: Map<string, IDisplayAllDayEvent[]>;
@@ -30,7 +28,7 @@ export interface IDayViewRow {
     time: Date;
 }
 
-export interface IMonthView extends IView {
+export interface IMonthView {
     dates: IMonthViewRow[];
     dayHeaders: string[];
 }
@@ -46,7 +44,7 @@ export interface IMonthViewRow {
     disabled: boolean;
 }
 
-export interface IWeekView extends IView {
+export interface IWeekView {
     dates: IWeekViewDateRow[];
     rows: IWeekViewRow[][];
 }
@@ -83,6 +81,9 @@ export interface IDisplayAllDayEvent {
     event: IEvent;
 }
 
+/** Data of one of the three slides of a view. */
+export type IView = IMonthView | IWeekView | IDayView;
+
 export interface ITimeSelected {
     events: IEvent[];
     selectedTime: Date;
@@ -90,39 +91,49 @@ export interface ITimeSelected {
     category?: string;
 }
 
+/** Context of `monthviewDisplayEventTemplate`: the cell is `view.dates[row * 7 + col]`. */
 export interface IMonthViewDisplayEventTemplateContext {
-    view?: IView;
-    row?: number;
-    col?: number;
-    showEventDetail?: boolean;
-    selectedDate?: IMonthViewRow;
-    noEventsLabel?: string;
+    view: IMonthView;
+    row: number;
+    col: number;
 }
 
+/** Context of `monthviewEventDetailTemplate`, the list below the month grid. */
 export interface IMonthViewEventDetailTemplateContext {
-    selectedDate: ITimeSelected;
+    showEventDetail: boolean;
+    selectedDate?: IMonthViewRow;
     noEventsLabel: string;
+}
+
+/** Context of `weekviewNormalEventTemplate` / `dayviewNormalEventTemplate`. */
+export interface IDisplayEventTemplateContext {
+    displayEvent: IDisplayEvent;
+}
+
+/** Context of `weekviewAllDayEventTemplate` / `dayviewAllDayEventTemplate`. */
+export interface IDisplayAllDayEventTemplateContext {
+    displayEvent: IDisplayAllDayEvent;
 }
 
 export interface IWeekViewAllDayEventSectionTemplateContext {
     day: IWeekViewDateRow;
-    eventTemplate?: TemplateRef<IDisplayAllDayEvent>;
+    eventTemplate?: TemplateRef<IDisplayAllDayEventTemplateContext>;
 }
 
 export interface IWeekViewNormalEventSectionTemplateContext {
     tm: IWeekViewRow;
-    eventTemplate?: TemplateRef<IDisplayEvent>;
+    eventTemplate?: TemplateRef<IDisplayEventTemplateContext>;
     hourParts?: number;
 }
 
 export interface IDayViewAllDayEventSectionTemplateContext {
     allDayEvents: IDisplayAllDayEvent[];
-    eventTemplate?: TemplateRef<IDisplayAllDayEvent>;
+    eventTemplate?: TemplateRef<IDisplayAllDayEventTemplateContext>;
 }
 
 export interface IDayViewNormalEventSectionTemplateContext {
     tm: IDayViewRow;
-    eventTemplate?: TemplateRef<IDisplayEvent>;
+    eventTemplate?: TemplateRef<IDisplayEventTemplateContext>;
     hourParts?: number;
     category?: string;
 }

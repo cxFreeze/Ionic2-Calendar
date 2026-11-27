@@ -1,9 +1,9 @@
 import { Component, signal, viewChild } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { afterEach, describe, expect, it } from 'vitest';
-import { CalendarComponent } from './calendar';
-import { NgCalendarModule } from './calendar.module';
-import type { CalendarMode, IEvent, IRange, ITimeSelected, QueryMode } from './calendar.interface';
+// Imported from the package entry point, like a consumer would.
+import { CalendarComponent, NgCalendarModule } from './index';
+import type { CalendarMode, IEvent, IRange, ITimeSelected, QueryMode } from './index';
 
 /**
  * Behaviour tests written against the public API only (inputs, outputs, rendered DOM), so they
@@ -279,6 +279,21 @@ describe('CalendarComponent – week view', () => {
     expect(rendered.map(text)).toEqual(['A', 'B']);
     expect(rendered.map((e) => e.style.width)).toEqual(['50%', '50%']);
     expect(rendered.map((e) => e.style.left)).toEqual(['0%', '50%']);
+  });
+
+  it('selects an event with the mouse or the keyboard', async () => {
+    const meeting = timed('Meeting', new Date(2026, 10, 26, 10), new Date(2026, 10, 26, 11));
+    const { el, host, fixture } = await render({ mode: 'week', events: [meeting] });
+    const block = activeSlide(el).querySelector<HTMLElement>('.weekview-normal-event-table .calendar-event')!;
+
+    expect(block.getAttribute('role')).toBe('button');
+    expect(block.tabIndex).toBe(0);
+    block.click();
+    block.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    block.dispatchEvent(new KeyboardEvent('keydown', { key: ' ' }));
+    await settle(fixture);
+
+    expect(host.eventsSelected).toEqual([meeting, meeting, meeting]);
   });
 
   it('emits the selected slot and the selected day header', async () => {

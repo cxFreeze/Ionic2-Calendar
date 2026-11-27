@@ -30,8 +30,8 @@ import {
     IDayViewAllDayEventSectionTemplateContext,
     IDayViewCategoryItemTemplateContext,
     IDayViewNormalEventSectionTemplateContext,
-    IDisplayAllDayEvent,
-    IDisplayEvent,
+    IDisplayAllDayEventTemplateContext,
+    IDisplayEventTemplateContext,
     IDisplayWeekViewHeader,
     IEvent,
     IMonthViewDisplayEventTemplateContext,
@@ -86,11 +86,11 @@ export class CalendarComponent implements OnInit {
     readonly monthviewInactiveDisplayEventTemplate = input<TemplateRef<IMonthViewDisplayEventTemplateContext>>();
     readonly monthviewEventDetailTemplate = input<TemplateRef<IMonthViewEventDetailTemplateContext>>();
     readonly weekviewHeaderTemplate = input<TemplateRef<IDisplayWeekViewHeader>>();
-    readonly weekviewAllDayEventTemplate = input<TemplateRef<IDisplayAllDayEvent>>();
-    readonly weekviewNormalEventTemplate = input<TemplateRef<IDisplayEvent>>();
+    readonly weekviewAllDayEventTemplate = input<TemplateRef<IDisplayAllDayEventTemplateContext>>();
+    readonly weekviewNormalEventTemplate = input<TemplateRef<IDisplayEventTemplateContext>>();
     readonly dayviewCategoryItemTemplate = input<TemplateRef<IDayViewCategoryItemTemplateContext>>();
-    readonly dayviewAllDayEventTemplate = input<TemplateRef<IDisplayAllDayEvent>>();
-    readonly dayviewNormalEventTemplate = input<TemplateRef<IDisplayEvent>>();
+    readonly dayviewAllDayEventTemplate = input<TemplateRef<IDisplayAllDayEventTemplateContext>>();
+    readonly dayviewNormalEventTemplate = input<TemplateRef<IDisplayEventTemplateContext>>();
     readonly weekviewAllDayEventSectionTemplate = input<TemplateRef<IWeekViewAllDayEventSectionTemplateContext>>();
     readonly weekviewNormalEventSectionTemplate = input<TemplateRef<IWeekViewNormalEventSectionTemplateContext>>();
     readonly dayviewAllDayEventSectionTemplate = input<TemplateRef<IDayViewAllDayEventSectionTemplateContext>>();
