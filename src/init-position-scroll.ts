@@ -1,10 +1,9 @@
 import {
-    AfterViewInit,
-    ChangeDetectionStrategy,
     Component,
     DestroyRef,
     ElementRef,
     ViewEncapsulation,
+    afterNextRender,
     effect,
     inject,
     input,
@@ -26,10 +25,9 @@ import {
             overflow-x: hidden;
         }
     `],
-    encapsulation: ViewEncapsulation.None,
-    changeDetection: ChangeDetectionStrategy.Eager
+    encapsulation: ViewEncapsulation.None
 })
-export class initPositionScrollComponent implements AfterViewInit {
+export class initPositionScrollComponent {
     readonly initPosition = input<number>();
     readonly emitEvent = input(false);
     readonly onScroll = output<number>();
@@ -48,9 +46,10 @@ export class initPositionScrollComponent implements AfterViewInit {
                 }
             }
         });
+        afterNextRender(() => this.initScroll());
     }
 
-    ngAfterViewInit() {
+    private initScroll() {
         const element = this.scrollContent().nativeElement,
             initPosition = this.initPosition();
         this.viewReady = true;

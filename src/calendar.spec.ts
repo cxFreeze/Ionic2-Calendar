@@ -417,3 +417,99 @@ describe('CalendarComponent – consumer without output listeners', () => {
     expect(activeSlide(el)).not.toBe(before);
   });
 });
+
+/** A consumer providing its own month cell template, which reads the consumer's own state. */
+@Component({
+  imports: [CalendarComponent],
+  template: `
+    <ng-template #cell let-view="view" let-row="row" let-col="col">{{ prefix() }}{{ view.dates[row * 7 + col].label }}</ng-template>
+    <calendar [currentDate]="currentDate" [startingDayMonth]="1" [sliderOptions]="sliderOptions" [monthviewDisplayEventTemplate]="cell"></calendar>
+  `,
+})
+class TemplateHostComponent {
+  readonly prefix = signal('a');
+  readonly currentDate = new Date(2026, 10, 26, 12);
+  readonly sliderOptions = { speed: 0 };
+}
+
+/** A consumer using two-way binding on currentDate. */
+@Component({
+  imports: [CalendarComponent],
+  template: `<calendar [(currentDate)]="date" [startingDayMonth]="1" [sliderOptions]="sliderOptions"></calendar>`,
+})
+class TwoWayHostComponent {
+  readonly calendar = viewChild.required(CalendarComponent);
+  readonly date = signal<Date | null | undefined>(new Date(2026, 10, 26, 12));
+  readonly sliderOptions = { speed: 0 };
+}
+
+describe('CalendarComponent – changes after the first render', () => {
+  const monthCells = (el: HTMLElement) => Array.from(el.querySelectorAll<HTMLElement>('table.monthview-datetable td[tappable]'));
+  const withEvent = (el: HTMLElement) => monthCells(el).filter((cell) => cell.classList.contains('monthview-primary-with-event')).map(text);
+
+  async function stabilize(fixture: ComponentFixture<unknown>) {
+    if (zoneLoaded) fixture.detectChanges();
+    await fixture.whenStable();
+  }
+
+  it('shows the events of a new event source', async () => {
+    const { el, host, fixture } = await render();
+    expect(withEvent(el)).toEqual([]);
+
+    host.events.set([timed('Meeting', new Date(2026, 10, 17, 10), new Date(2026, 10, 17, 11))]);
+    await settle(fixture);
+
+    expect(withEvent(el)).toEqual(['17']);
+  });
+
+  it('loadEvents() picks up an event source mutated in place', async () => {
+    const { el, host, fixture } = await render({ events: [] });
+
+    host.events().push(timed('Meeting', new Date(2026, 10, 18, 10), new Date(2026, 10, 18, 11)));
+    host.calendar().loadEvents();
+    await settle(fixture);
+
+    expect(withEvent(el)).toEqual(['18']);
+  });
+
+  it('rebuilds the hour grid when startHour / endHour change', async () => {
+    const { el, host, fixture } = await render({ mode: 'day' });
+
+    host.startHour.set(8);
+    host.endHour.set(12);
+    await settle(fixture);
+
+    const rows = Array.from(el.querySelector('td.calendar-cell[tappable]')!.closest('table')!.querySelectorAll('tbody tr'));
+    expect(rows.map((row) => text(row.querySelector('.calendar-hour-column')))).toEqual(['8AM', '9AM', '10AM', '11AM']);
+  });
+
+  it('refreshes a custom template when the consumer state it reads changes', async () => {
+    TestBed.configureTestingModule({ imports: [TemplateHostComponent] });
+    const fixture = TestBed.createComponent(TemplateHostComponent);
+    const el = fixture.nativeElement as HTMLElement;
+    await stabilize(fixture);
+    expect(text(monthCells(el)[0])).toBe('a26');
+
+    fixture.componentInstance.prefix.set('b');
+    await stabilize(fixture);
+
+    expect(text(monthCells(el)[0])).toBe('b26');
+  });
+
+  it('supports two-way binding on currentDate', async () => {
+    TestBed.configureTestingModule({ imports: [TwoWayHostComponent] });
+    const fixture = TestBed.createComponent(TwoWayHostComponent);
+    const host = fixture.componentInstance;
+    const el = fixture.nativeElement as HTMLElement;
+    await stabilize(fixture);
+
+    host.calendar().slideNext();
+    await stabilize(fixture);
+    expect(host.date()!.toDateString()).toBe(new Date(2026, 11, 26).toDateString());
+
+    host.date.set(new Date(2027, 1, 15, 12));
+    await stabilize(fixture);
+    // Feb 1st 2027 is a Monday, so the grid starts on it.
+    expect(text(monthCells(el)[0])).toBe('1');
+  });
+});

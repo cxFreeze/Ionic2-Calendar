@@ -1,11 +1,10 @@
 import {
-    AfterViewInit,
-    ChangeDetectionStrategy,
     Component,
     DestroyRef,
     ElementRef,
     OnInit,
     TemplateRef,
+    afterNextRender,
     computed,
     effect,
     inject,
@@ -114,10 +113,9 @@ export function fillMonthView(view: IMonthView, eventSource: readonly IEvent[] |
     selector: 'monthview',
     imports: [NgClass, NgTemplateOutlet],
     templateUrl: './monthview.html',
-    styleUrls: ['./monthview.css'],
-    changeDetection: ChangeDetectionStrategy.Eager
+    styleUrls: ['./monthview.css']
 })
-export class MonthViewComponent implements OnInit, AfterViewInit {
+export class MonthViewComponent implements OnInit {
     private readonly calendarService = inject(CalendarService);
     private readonly swiperElement = viewChild.required<ElementRef<HTMLElement>>('monthViewSwiper');
     private slider?: Swiper;
@@ -211,6 +209,8 @@ export class MonthViewComponent implements OnInit, AfterViewInit {
             }
         });
 
+        // Swiper needs the rendered DOM and a browser: afterNextRender never runs on the server.
+        afterNextRender(() => this.initSlider());
         inject(DestroyRef).onDestroy(() => this.slider?.destroy(true, false));
     }
 
@@ -218,7 +218,7 @@ export class MonthViewComponent implements OnInit, AfterViewInit {
         this.refreshView(0);
     }
 
-    ngAfterViewInit() {
+    private initSlider() {
         this.slider = new Swiper(this.swiperElement().nativeElement, {
             ...this.sliderOptions(),
             loop: true,

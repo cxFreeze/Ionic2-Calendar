@@ -1,12 +1,11 @@
 import { DatePipe, NgClass, NgStyle, NgTemplateOutlet } from '@angular/common';
 import {
-    AfterViewInit,
-    ChangeDetectionStrategy,
     Component,
     DestroyRef,
     ElementRef,
     OnInit,
     TemplateRef,
+    afterNextRender,
     ViewEncapsulation,
     computed,
     effect,
@@ -226,10 +225,9 @@ export function fillDayView(view: IDayView, eventSource: readonly IEvent[] | und
     templateUrl: './dayview.html',
     styleUrls: ['./dayview.css'],
     encapsulation: ViewEncapsulation.None,
-    changeDetection: ChangeDetectionStrategy.Eager,
     host: { class: 'dayview' }
 })
-export class DayViewComponent implements OnInit, AfterViewInit {
+export class DayViewComponent implements OnInit {
     private readonly calendarService = inject(CalendarService);
     private readonly elm = inject<ElementRef<HTMLElement>>(ElementRef);
     private readonly swiperElement = viewChild.required<ElementRef<HTMLElement>>('dayViewSwiper');
@@ -334,6 +332,8 @@ export class DayViewComponent implements OnInit, AfterViewInit {
             }
         });
 
+        // Swiper needs the rendered DOM and a browser: afterNextRender never runs on the server.
+        afterNextRender(() => this.initSlider());
         inject(DestroyRef).onDestroy(() => this.slider?.destroy(true, false));
     }
 
@@ -341,7 +341,7 @@ export class DayViewComponent implements OnInit, AfterViewInit {
         this.refreshView(0);
     }
 
-    ngAfterViewInit() {
+    private initSlider() {
         this.slider = new Swiper(this.swiperElement().nativeElement, {
             ...this.sliderOptions(),
             loop: true,

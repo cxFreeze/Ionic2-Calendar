@@ -26,12 +26,12 @@ module.exports = defineConfig([
     },
   },
   {
-    // Remaining debt in the library sources, kept visible as warnings until the phase that removes
-    // it: OnPush (phase 4), the empty `IView` marker interface (public typings, phase 5).
     files: ['src/**/*.ts'],
     ignores: ['src/**/*.spec.ts'],
     rules: {
-      '@angular-eslint/prefer-on-push-component-change-detection': 'warn',
+      // The library is zoneless-ready: every component must stay OnPush (the Angular 22 default).
+      '@angular-eslint/prefer-on-push-component-change-detection': 'error',
+      // `IView` is an empty marker interface of the public typings, reworked in phase 5.
       '@typescript-eslint/no-empty-object-type': 'warn',
     },
   },

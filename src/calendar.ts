@@ -1,5 +1,4 @@
 import {
-    ChangeDetectionStrategy,
     Component,
     LOCALE_ID,
     OnInit,
@@ -52,8 +51,7 @@ SwiperCore.use([IonicSlides]);
     imports: [NgClass, NgStyle, NgTemplateOutlet, DatePipe, IonList, IonItem, MonthViewComponent, WeekViewComponent, DayViewComponent],
     templateUrl: './calendar.html',
     styleUrls: ['./calendar.css'],
-    providers: [CalendarService],
-    changeDetection: ChangeDetectionStrategy.Eager
+    providers: [CalendarService]
 })
 export class CalendarComponent implements OnInit {
     private readonly calendarService = inject(CalendarService);
