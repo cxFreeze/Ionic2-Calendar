@@ -1,7 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, signal, viewChild } from '@angular/core';
 import {
   IonApp, IonButton, IonButtons, IonContent, IonHeader, IonItem, IonLabel, IonList,
-  IonSegment, IonSegmentButton, IonTitle, IonToggle, IonToolbar,
+  IonRefresher, IonRefresherContent, IonSegment, IonSegmentButton, IonTitle, IonToggle, IonToolbar,
+  RefresherCustomEvent,
 } from '@ionic/angular';
 import { CalendarComponent, CalendarMode, QueryMode, Step } from '@cxfreeze/ionic-calendar';
 
@@ -31,7 +32,7 @@ interface DemoRange {
   imports: [
     CalendarComponent,
     IonApp, IonHeader, IonToolbar, IonTitle, IonButtons, IonButton, IonContent,
-    IonSegment, IonSegmentButton, IonLabel, IonToggle, IonList, IonItem,
+    IonSegment, IonSegmentButton, IonLabel, IonToggle, IonList, IonItem, IonRefresher, IonRefresherContent,
   ],
 })
 export class App {
@@ -106,6 +107,11 @@ export class App {
   onTitleChanged(title: string) {
     this.title.set(title);
     this.write('onTitleChanged', title);
+  }
+
+  onRefresh(event: RefresherCustomEvent) {
+    this.write('ionRefresh', 'pull to refresh');
+    setTimeout(() => event.target.complete(), 500);
   }
 
   markDisabled = (date: Date) => date.getDay() === 0 && date.getDate() <= 7;

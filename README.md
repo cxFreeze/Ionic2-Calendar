@@ -836,7 +836,7 @@ Events with `background: true` are drawn behind the other events in the week and
 * The month view ignores them: they don't mark the days and are not listed in the event detail section.  
 * Like the regular events, they are only drawn on the active slide, not on the previous/next slides while swiping.
 
-The default look is a light tinted block with the title. Use `weekviewBackgroundEventTemplate` / `dayviewBackgroundEventTemplate` to customize it, for example with a color stored on the event:
+The default look is a light tinted block, without text. Use `weekviewBackgroundEventTemplate` / `dayviewBackgroundEventTemplate` to customize it, for example with a color stored on the event:
 
 ``` html
     <ng-template #backgroundTemplate let-displayEvent="displayEvent">
@@ -939,6 +939,9 @@ Answer: The calendar only watches the eventSource reference. Assign a new array,
 
 * How to switch the calendar to previous/next month programmatically?  
 Answer: You can change currentDate to the date in previous/next month. You could also call the instance method slideNext/slidePrev.
+
+* Pull to refresh (`ion-refresher`) and the week/day views  
+Answer: The refresher only watches the scroll position of the page. While the user drags a calendar area that is scrolled down (the hour grid), the calendar disables the `ion-refresher` of its `ion-content` until the end of the touch, so scrolling back up doesn't refresh the page. Pulling down when the area is at the top still refreshes. Don't add the `ion-content-scroll-host` class to the calendar: the refresher would then only watch one of the slides.
 
 * Error: Missing locale data  
 Answer: Take a look at the Localization section, you need to register the locale data.

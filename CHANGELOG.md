@@ -22,6 +22,7 @@ Angular 22 version: standalone, signals, OnPush and zoneless. See the [migration
 * The event blocks of the default templates are keyboard accessible (`role="button"`, focusable, Enter/Space to select).
 
 ### Fixes
+* Week and day views inside a page with an `ion-refresher`: pulling down to scroll back up the hour grid no longer refreshes the page. The refresher only starts when the calendar area is scrolled to the top.
 * Day view with categories: the all-day row of the previous/next slides showed the events of the current day.
 * The Swiper instances are created after the first render (`afterNextRender`) and no longer run during server-side rendering.
 

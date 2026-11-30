@@ -18,6 +18,11 @@
   </ion-header>
 
   <ion-content>
+    <!-- Pull to refresh: must not start while the week/day hour grid is scrolled down. -->
+    <ion-refresher slot="fixed" (ionRefresh)="onRefresh($event)">
+      <ion-refresher-content></ion-refresher-content>
+    </ion-refresher>
+
     <ng-template #customMonthCell let-view="view" let-row="row" let-col="col">
       {{ view.dates[row * 7 + col].label }}
       @if (view.dates[row * 7 + col].hasEvent) {
@@ -27,7 +32,7 @@
 
     <!-- Custom background event: colour taken from the event itself. -->
     <ng-template #coloredBackground let-displayEvent="displayEvent">
-      <div class="demo-background-event" [style.background-color]="displayEvent.event.color">{{ displayEvent.event.title }}</div>
+      <div class="demo-background-event" [style.background-color]="displayEvent.event.color"></div>
     </ng-template>
 
     <calendar

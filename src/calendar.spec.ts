@@ -563,7 +563,7 @@ describe('CalendarComponent – background events', () => {
 
     const rows = activeRows(el);
     const [block] = backgroundBlocks(rows[9][3]);
-    expect(text(block)).toBe('Working hours');
+    expect(text(block)).toBe(''); // the default template shows no title
     expect(block.style.height).toBe(`${8 * 37}px`);
     expect(backgroundBlocks(activeSlide(el))).toHaveLength(1);
 
@@ -616,9 +616,11 @@ describe('CalendarComponent – background events', () => {
     if (zoneLoaded) fixture.detectChanges();
     await fixture.whenStable();
 
+    // The default template has no text: blocks are told apart by their height (9-17h vs 18-22h).
+    const heights = (cell: Element) => backgroundBlocks(cell).map((block) => block.style.height);
     const rows = activeRows(el);
-    expect(rows[9].map((cell) => backgroundBlocks(cell).map(text))).toEqual([['Office hours'], ['Office hours']]);
-    expect(rows[18].map((cell) => backgroundBlocks(cell).map(text))).toEqual([[], ['Bob on call']]);
+    expect(rows[9].map(heights)).toEqual([[`${8 * 37}px`], [`${8 * 37}px`]]);
+    expect(rows[18].map(heights)).toEqual([[], [`${4 * 37}px`]]);
   });
 
   it('month view ignores them', async () => {

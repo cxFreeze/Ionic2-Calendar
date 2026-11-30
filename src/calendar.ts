@@ -1,8 +1,11 @@
 import {
     Component,
+    DestroyRef,
+    ElementRef,
     LOCALE_ID,
     OnInit,
     TemplateRef,
+    afterNextRender,
     booleanAttribute,
     computed,
     effect,
@@ -24,6 +27,7 @@ import { CalendarService } from './calendar.service';
 import { MonthViewComponent } from './monthview';
 import { WeekViewComponent } from './weekview';
 import { DayViewComponent } from './dayview';
+import { guardRefresher } from './refresher-guard';
 import {
     CalendarMode,
     IDateFormatter,
@@ -157,6 +161,10 @@ export class CalendarComponent implements OnInit {
             this.currentDate.set(date);
             this.onCurrentDateChanged.emit(date);
         });
+
+        const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement,
+            destroyRef = inject(DestroyRef);
+        afterNextRender(() => destroyRef.onDestroy(guardRefresher(host)));
     }
 
     ngOnInit() {
