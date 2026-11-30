@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 4.0.2
 
 ### Features
 * Background events can be colored with the new `color` property of the event (any CSS color). The default template keeps its transparency: 15% inside, 60% on the left border. The default color, `#3a87ad`, can be changed with the `--calendar-background-event-color` CSS variable.
