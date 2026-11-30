@@ -31,7 +31,3 @@ calendar {
   border-radius: 50%;
   background: var(--ion-color-primary, #3880ff);
 }
-
-.demo-background-event {
-  height: 100%;
-}

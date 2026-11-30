@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Features
+* Background events can be colored with the new `color` property of the event (any CSS color). The default template keeps its transparency: 15% inside, 60% on the left border. The default color, `#3a87ad`, can be changed with the `--calendar-background-event-color` CSS variable.
+* New `hideInWeekAndDay` property of the event: the event is hidden in the week and day views (not drawn, not reported by `onTimeSelected`) and only displayed by the month view.
+
 ## 4.0.1
 
 ### Fixes

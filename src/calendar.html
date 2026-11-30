@@ -43,7 +43,7 @@
   <div class="calendar-event-inner">{{displayEvent.event.title}}</div>
 </ng-template>
 <ng-template #defaultBackgroundEventTemplate let-displayEvent="displayEvent">
-  <div class="calendar-background-event-inner"></div>
+  <div class="calendar-background-event-inner" [style.--calendar-background-event-color]="displayEvent.event.color"></div>
 </ng-template>
 <ng-template #defaultWeekViewAllDayEventSectionTemplate let-day="day" let-eventTemplate="eventTemplate">
   @if (day.events) {

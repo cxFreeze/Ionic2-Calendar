@@ -108,6 +108,9 @@ export function fillDayView(view: IDayView, eventSource: readonly IEvent[] | und
     let normalEventInRange = false;
 
     for (const event of eventSource ?? []) {
+        if (event.hideInWeekAndDay) {
+            continue;
+        }
         const background = !!event.background,
             // An all-day background event shades the whole day: it is laid out like a timed event.
             allDay = event.allDay && !background,

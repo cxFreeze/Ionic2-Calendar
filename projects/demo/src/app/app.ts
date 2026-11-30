@@ -12,7 +12,6 @@ interface DemoEvent {
   endTime: Date;
   allDay: boolean;
   background?: boolean;
-  /** Used by the custom background template of the demo. */
   color?: string;
 }
 
@@ -166,7 +165,7 @@ function createBackgroundEvents(around: Date): DemoEvent[] {
         endTime: new Date(day.getFullYear(), day.getMonth(), day.getDate(), 18),
         allDay: false,
         background: true,
-        color: 'rgba(46, 160, 67, 0.15)',
+        color: '#2ea043',
       });
     } else if (weekday === 6) {
       events.push({
@@ -176,7 +175,7 @@ function createBackgroundEvents(around: Date): DemoEvent[] {
         endTime: new Date(Date.UTC(day.getFullYear(), day.getMonth(), day.getDate() + 1)),
         allDay: true,
         background: true,
-        color: 'rgba(219, 109, 40, 0.15)',
+        color: '#db6d28',
       });
     }
   }

@@ -60,10 +60,10 @@ export function localTimeSpan(event: IEvent): { startTime: Date; endTime: Date }
     return { startTime: toLocalDay(event.startTime), endTime: toLocalDay(event.endTime) };
 }
 
-/** Background events of `eventSource` overlapping the slot [`start`, `end`). */
+/** Background events of `eventSource` overlapping the slot [`start`, `end`), except the hidden ones. */
 export function backgroundEventsBetween(eventSource: readonly IEvent[] | undefined, start: Date, end: Date): IEvent[] {
     return (eventSource ?? []).filter(event => {
-        if (!event.background) {
+        if (!event.background || event.hideInWeekAndDay) {
             return false;
         }
         const span = localTimeSpan(event);

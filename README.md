@@ -490,7 +490,7 @@ Applied to the category header item in day view
 Applied to the positioned container of a [background event](#background-events) in week and day view
 
 * calendar-background-event-inner  
-Applied to the content of the default background event template
+Applied to the content of the default background event template, colored with the `--calendar-background-event-color` variable (the event's `color`)
 
 ## Template Customization  
 
@@ -812,6 +812,14 @@ Indicates which category the event belongs to. If the value is specified but not
 Type: `boolean`  
 Displays the event behind the other events in the week and day views. See [Background events](#background-events).
 
+* color (optional)  
+Type: `string`  
+Any CSS color, used by the default template of the [background events](#background-events).
+
+* hideInWeekAndDay (optional)  
+Type: `boolean`  
+Hides the event in the week and day views: it is only displayed by the month view. In the week and day views, it is not drawn, doesn't mark the day header, and is not reported by `onTimeSelected`.
+
 **Note** The calendar only watches for the eventSource reference for performance consideration. That means only you manually reassign the eventSource value, the calendar gets notified, and this is usually fit to the scenario when the range is changed, you load a new data set from the backend. In case you want to manually insert/remove/update the element in the eventSource array, you can call [instance method](#instance-methods) ‘loadEvents’ event to notify the calendar manually.
 
 # Background events
@@ -836,7 +844,21 @@ Events with `background: true` are drawn behind the other events in the week and
 * The month view ignores them: they don't mark the days and are not listed in the event detail section.  
 * Like the regular events, they are only drawn on the active slide, not on the previous/next slides while swiping.
 
-The default look is a light tinted block, without text. Use `weekviewBackgroundEventTemplate` / `dayviewBackgroundEventTemplate` to customize it, for example with a color stored on the event:
+The default look is a light tinted block, without text, in the event's `color` (any CSS color, `#3a87ad` by default): very transparent inside (15%), a bit less on its left border (60%).
+
+``` typescript
+    { title: 'On call', startTime: new Date(Date.UTC(2026, 10, 28)), endTime: new Date(Date.UTC(2026, 10, 29)), allDay: true, background: true, color: '#db6d28' }
+```
+
+The default color of all the background events can also be changed with the `--calendar-background-event-color` CSS variable, in your global styles:
+
+``` css
+    calendar {
+        --calendar-background-event-color: #2ea043;
+    }
+```
+
+Use `weekviewBackgroundEventTemplate` / `dayviewBackgroundEventTemplate` for anything else, for example to display the title:
 
 ``` html
     <ng-template #backgroundTemplate let-displayEvent="displayEvent">

@@ -572,6 +572,17 @@ describe('CalendarComponent – background events', () => {
     expect(event.style.width).toBe('100%');
   });
 
+  it('the default template takes its color from event.color', async () => {
+    const work = background(timed('Working hours', new Date(2026, 10, 26, 9), new Date(2026, 10, 26, 17)));
+    const onCall = { ...background(timed('On call', new Date(2026, 10, 27, 9), new Date(2026, 10, 27, 17))), color: '#2ea043' };
+    const { el } = await render({ mode: 'week', events: [work, onCall] });
+
+    const inner = (cell: Element) => cell.querySelector<HTMLElement>('.calendar-background-event-inner')!;
+    const rows = activeRows(el);
+    expect(inner(rows[9][3]).style.getPropertyValue('--calendar-background-event-color')).toBe(''); // CSS default
+    expect(inner(rows[9][4]).style.getPropertyValue('--calendar-background-event-color')).toBe('#2ea043');
+  });
+
   it('week view reports them on slot selection, apart from the events', async () => {
     const work = background(timed('Working hours', new Date(2026, 10, 26, 9), new Date(2026, 10, 26, 17)));
     const { el, host, fixture } = await render({ mode: 'week', events: [work] });
@@ -627,5 +638,60 @@ describe('CalendarComponent – background events', () => {
     const { el } = await render({ events: [background(timed('Working hours', new Date(2026, 10, 17, 9), new Date(2026, 10, 17, 17)))] });
 
     expect(el.querySelectorAll('td.monthview-primary-with-event, td.monthview-secondary-with-event')).toHaveLength(0);
+  });
+});
+
+describe('CalendarComponent – events hidden in week and day views', () => {
+  const hidden = (event: IEvent): IEvent => ({ ...event, hideInWeekAndDay: true });
+  const activeSlide = (el: HTMLElement) => el.querySelector('td.calendar-cell[tappable]')!.closest('.swiper-slide')!;
+  const activeCells = (el: HTMLElement) => {
+    const table = el.querySelector('td.calendar-cell[tappable]')!.closest('table')!;
+    return Array.from(table.querySelectorAll('tbody tr')).map((tr) => Array.from(tr.querySelectorAll<HTMLElement>('td.calendar-cell')));
+  };
+
+  it('month view still shows them', async () => {
+    const meeting = hidden(timed('Meeting', new Date(2026, 10, 17, 10), new Date(2026, 10, 17, 11)));
+    const { el, host, fixture } = await render({ events: [meeting] });
+
+    const cell = Array.from(el.querySelectorAll<HTMLElement>('td.monthview-primary-with-event'));
+    expect(cell).toHaveLength(1);
+    cell[0].click();
+    await settle(fixture);
+    expect(host.timesSelected.at(-1)!.events).toEqual([meeting]);
+  });
+
+  it('week view neither draws nor reports them', async () => {
+    const meeting = hidden(timed('Meeting', new Date(2026, 10, 26, 10), new Date(2026, 10, 26, 11)));
+    const holiday = hidden(allDay('Holiday', 2026, 10, 24));
+    const work = hidden({ ...timed('Working hours', new Date(2026, 10, 26, 9), new Date(2026, 10, 26, 17)), background: true });
+    const visible = timed('Visible', new Date(2026, 10, 27, 10), new Date(2026, 10, 27, 11));
+    const { el, host, fixture } = await render({ mode: 'week', events: [meeting, holiday, work, visible] });
+
+    const slide = activeSlide(el);
+    expect(Array.from(slide.querySelectorAll('.calendar-event')).map(text)).toEqual(['Visible']);
+    expect(slide.querySelectorAll('.calendar-background-event')).toHaveLength(0);
+    const marked = Array.from(slide.querySelectorAll('th.weekview-header')).map((th) => th.classList.contains('weekview-with-event'));
+    expect(marked).toEqual([false, false, false, false, true, false, false]);
+
+    activeCells(el)[10][3].click();
+    await settle(fixture);
+    expect(host.timesSelected.at(-1)!.events).toEqual([]);
+    expect(host.timesSelected.at(-1)!.backgroundEvents).toEqual([]);
+  });
+
+  it('day view neither draws nor reports them', async () => {
+    const standup = hidden(timed('Standup', new Date(2026, 10, 26, 9), new Date(2026, 10, 26, 10)));
+    const holiday = hidden(allDay('Holiday', 2026, 10, 26));
+    const work = hidden({ ...timed('Working hours', new Date(2026, 10, 26, 9), new Date(2026, 10, 26, 17)), background: true });
+    const { el, host, fixture } = await render({ mode: 'day', events: [standup, holiday, work] });
+
+    const slide = activeSlide(el);
+    expect(slide.querySelectorAll('.calendar-event')).toHaveLength(0);
+    expect(slide.querySelectorAll('.calendar-background-event')).toHaveLength(0);
+
+    activeCells(el)[9][0].click();
+    await settle(fixture);
+    expect(host.timesSelected.at(-1)!.events).toEqual([]);
+    expect(host.timesSelected.at(-1)!.backgroundEvents).toEqual([]);
   });
 });

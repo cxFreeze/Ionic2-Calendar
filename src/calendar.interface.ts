@@ -12,6 +12,13 @@ export interface IEvent  {
      * background event shades whole days.
      */
     background?: boolean;
+    /**
+     * Any CSS color. The default background event template draws a background event with this color,
+     * made transparent (15% inside, 60% on the left border).
+     */
+    color?: string;
+    /** Hides the event in the week and day views: it is only displayed by the month view. */
+    hideInWeekAndDay?: boolean;
 }
 
 export interface IRange {

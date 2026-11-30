@@ -30,11 +30,6 @@
       }
     </ng-template>
 
-    <!-- Custom background event: colour taken from the event itself. -->
-    <ng-template #coloredBackground let-displayEvent="displayEvent">
-      <div class="demo-background-event" [style.background-color]="displayEvent.event.color"></div>
-    </ng-template>
-
     <calendar
       [eventSource]="displayedEvents()"
       [calendarMode]="mode()"
@@ -47,8 +42,6 @@
       [lockSwipes]="lockSwipes()"
       [markDisabled]="markDisabled"
       [monthviewDisplayEventTemplate]="customMonthTemplate() ? customMonthCell : undefined"
-      [weekviewBackgroundEventTemplate]="coloredBackground"
-      [dayviewBackgroundEventTemplate]="coloredBackground"
       (onCurrentDateChanged)="onCurrentDateChanged($event)"
       (onRangeChanged)="onRangeChanged($event)"
       (onEventSelected)="onEventSelected($event)"
